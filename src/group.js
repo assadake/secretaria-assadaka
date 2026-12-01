@@ -376,6 +376,7 @@ function collectGroupAlerts() {
     }
   }
   for (const gd of (DB.groupDocs || [])) {
+    if(gd.supplierDelivery||gd.supplierLegalArchive)continue;
     const st = expiryStatus(gd.expiryDate);
     if (st.state === 'expired' || st.state === 'soon') {
       items.push({
@@ -1145,7 +1146,7 @@ function filteredGroupDocs() {
   ensureGroupDefaultsOn(DB);
   const q = groupDocUI.q.trim().toLowerCase();
   return (DB.groupDocs || []).filter(d => {
-    if (d.supplierDelivery) return false;
+    if (d.supplierDelivery||d.supplierLegalArchive) return false;
     if (groupDocUI.cat !== 'all' && d.category !== groupDocUI.cat) return false;
     if (groupDocUI.scope !== 'all') {
       const cid = d.companyId || 'all';
@@ -1221,7 +1222,7 @@ function trackerLabel(id){return (DB.trackers||[]).find(t=>t.id===id)?.name||'ج
 
 function viewGroupDocs() {
   ensureGroupDefaultsOn(DB);
-  const all = (DB.groupDocs || []).filter(d => !d.supplierDelivery);
+  const all = (DB.groupDocs || []).filter(d => !d.supplierDelivery&&!d.supplierLegalArchive);
   const list = filteredGroupDocs();
   const expiringCount = all.filter(d => {
     const st = expiryStatus(d.expiryDate).state;
