@@ -533,6 +533,36 @@ function renderTrackerCellHTML(col, val, showBadges, highlightCells) {
   return `<td class="${classes.join(' ')}">${txt ? esc(txt) : '—'}</td>`;
 }
 
+function supplierDailyTrackerRows(trk){
+  if(trk?.id!=='trk_daily')return [];
+  const q=String(trackerUI.q||'').trim().toLowerCase();
+  const filter=trackerUI.companyFilter||'all';
+  return (DB.groupDocs||[]).filter(d=>{
+    if(!d.supplierDelivery)return false;
+    const company=d.companyId||'all';
+    if(filter!=='all'&&company!=='all'&&company!==filter&&!(company==='aisbm'&&filter==='aisbm_legacy')&&!(company==='aisbm_legacy'&&filter==='aisbm'))return false;
+    const expected=String(d.expectedDeliveryDate||'');
+    const dueState=expected?expiryStatus(expected).state:'';
+    if(trackerUI.expFilter==='expired'&&(d.deliveryStatus==='delivered'||d.deliveryStatus==='closed'||dueState!=='expired'))return false;
+    if(trackerUI.expFilter==='alerts'&&(d.deliveryStatus==='delivered'||d.deliveryStatus==='closed'||!['expired','soon'].includes(dueState)))return false;
+    if(!q)return true;
+    return [d.supplierName,d.dossierName,d.financeType,d.financeRef,d.deliveryStatus,d.deliveryRef,d.expectedDeliveryDate].some(v=>String(v||'').toLowerCase().includes(q));
+  }).sort((a,b)=>String(a.expectedDeliveryDate||'9999-99-99').localeCompare(String(b.expectedDeliveryDate||'9999-99-99')));
+}
+function renderSupplierDailyTrackerTable(trk){
+  if(trk?.id!=='trk_daily')return '';
+  const dossiers=supplierDailyTrackerRows(trk);
+  return `<div class="exemplar-sheet supplier-daily-tracker">
+    <div class="card-h"><h3>🚚 متابعة ملفات الموردين والتسليم</h3><span class="badge blue">${dossiers.length} ملف</span><div class="spacer"></div><span class="small muted">تظهر هنا ملفات الموردين مع متابعة جدول الأعمال اليومي</span></div>
+    ${dossiers.length?`<div class="ex-table-wrap"><table class="ex-tbl"><thead><tr><th>ر</th><th>المورد</th><th>اسم الملف</th><th>نوع الملف</th><th>مرحلة التسليم</th><th>الموعد المتوقع</th><th>تاريخ الاستلام</th><th class="no-print">إجراءات</th></tr></thead><tbody>${dossiers.map((d,i)=>`<tr>
+      <td class="col-seq">${i+1}</td><td>${esc(d.supplierName||'—')}<div class="small muted">${esc(companyLabel(d.companyId||'all').label)}</div></td>
+      <td>${esc(d.dossierName||d.deliveryRef||'ملف مورد')}</td><td>${esc(supplierDossierTypeLabel(d.financeType))}${d.financeRef?`<div class="small muted" dir="ltr">${esc(d.financeRef)}</div>`:''}</td>
+      <td>${esc(supplierDeliveryStatusLabel(d.deliveryStatus))}</td><td class="col-ltr">${esc(d.expectedDeliveryDate||'—')}</td><td class="col-ltr">${esc(d.actualDeliveryDate||'—')}</td>
+      <td class="no-print"><div class="row-actions"><button class="btn btn-sm btn-primary" data-daily-supplier-mode="${esc(d.id)}" title="تغيير نوع الملف أو مرحلة التسليم">🔄 تغيير النوع / الحالة</button><button class="btn btn-sm" data-daily-supplier-open="${esc(d.id)}">فتح المتابعة</button></div></td>
+    </tr>`).join('')}</tbody></table></div>`:'<div class="empty"><span class="big">🚚</span>لا توجد ملفات موردين مطابقة للفلاتر الحالية.</div>'}
+  </div>`;
+}
+
 function viewTrackers() {
   ensureGroupDefaultsOn(DB);
   const trk = activeTracker();
@@ -666,7 +696,8 @@ function viewTrackers() {
       <span class="big">${esc(trk.icon || '📊')}</span>
       لا توجد سجلات مطابقة للبحث الحالي — أضف سطراً جديداً أو غيّر الفلتر
     </div>`}
-  </div>`;
+  </div>
+  ${renderSupplierDailyTrackerTable(trk)}`;
 }
 
 function bindTrackers() {
@@ -717,6 +748,15 @@ function bindTrackers() {
   $$('[data-row-edit]').forEach(b => b.onclick = () => {
     const row = (trk.rows || []).find(x => x.id === b.dataset.rowEdit);
     if (row) trackerRowModal(trk, row);
+  });
+
+  $$('[data-daily-supplier-mode]').forEach(b=>b.onclick=()=>{
+    const dossier=(DB.groupDocs||[]).find(d=>d.id===b.dataset.dailySupplierMode);
+    if(dossier)supplierDossierModeModal(dossier);
+  });
+  $$('[data-daily-supplier-open]').forEach(b=>b.onclick=()=>{
+    const dossier=(DB.groupDocs||[]).find(d=>d.id===b.dataset.dailySupplierOpen);if(!dossier)return;
+    archiveSection='suppliers';supplierArchiveMode='tracking';supplierArchiveFilter=dossier.supplierName||'';supplierArchiveSearch='';supplierArchiveFinanceFilter='';go('archive');
   });
 
   $$('[data-row-doc]').forEach(b => b.onclick=()=>{
