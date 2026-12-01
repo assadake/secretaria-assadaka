@@ -928,8 +928,9 @@ body.nav-open{overflow:hidden}
 .supplier-dossier>summary::after{content:'⌄';margin-inline-start:auto;color:var(--muted);font-size:17px}
 .supplier-dossier[open]>summary::after{content:'⌃'}
 .supplier-dossier-body{padding:10px 12px 12px}
-.supplier-dossier-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
-.supplier-dossier-tabs .btn{white-space:nowrap}
+.supplier-folder-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.supplier-folder-tabs .btn{white-space:nowrap}
+.supplier-legal-archive .toolbar{margin-bottom:10px}
 .supplier-dossier-meta{padding:2px 8px 8px}
 .supplier-dossier-empty{padding:18px;margin:8px 0}
 .supplier-folder-toolbar{align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);margin-bottom:10px}
