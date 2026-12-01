@@ -524,7 +524,10 @@ const ROUTES = {
   archive:{title:'الأرشيف', sub:'الخطابات الصادرة وملفات الموردين والوثائق الواردة'},
   credits:{title:'الاعتمادات البنكية', sub:'الاعتمادات المستندية لاستيراد البضائع بالسعر الرسمي لمصرف ليبيا المركزي — القرار موافقة أو رفض كاملاً، التغطية النقدية 100% بالدينار'},
   trackers:{title:'جداول المتابعة اليومية', sub:'متابعة السيارات، التراخيص، الإقامات، الشحنات والمراجعات اليومية بترويسات الشركات'},
+  supplierTracking:{title:'متابعة الموردين', sub:'جدول مستقل لمتابعة ملفات الشراء والتوريد وحالات التسليم'},
+  supplierDocs:{title:'وثائق الموردين', sub:'أرشيف مستندات الموردين، منظّم حسب المورد وملف العملية'},
   group:{title:'وثائق الشركات', sub:'أرشيف وثائق كل شركة على حدة: السجلات، العقود، التعميمات واللوائح — تُطبع بحسب شعار الشركة وترويستها'},
+
   employees:{title:'الموظفون', sub:'قائمة الموظفين لتعبئة الخطابات تلقائياً'},
   companies:{title:'الشركات', sub:'بيانات الشركات والترويسة والتوقيع'},
   settings:{title:'الإعدادات والنسخ الاحتياطي', sub:'التفضيلات، التصدير والاستيراد'},
@@ -588,6 +591,8 @@ function render(route){
     else { creditOpenId = ''; box.innerHTML = viewCredits(); }
   }
   else if(name==='trackers') box.innerHTML = viewTrackers();
+  else if(name==='supplierTracking') box.innerHTML = viewSupplierTrackingPage();
+  else if(name==='supplierDocs') box.innerHTML = viewSupplierDocumentsPage();
   else if(name==='group') box.innerHTML = viewGroupDocs();
   else if(name==='employees') box.innerHTML = viewEmployees();
   else if(name==='companies') box.innerHTML = viewCompanies();
@@ -952,20 +957,19 @@ function supplierDossierDisplayName(record){
   return `ملف قديم ${String(record?.id||'').slice(-6)}`;
 }
 function renderSupplierTrackingList(records){
-  if(!records.length) return `<div class="empty"><span class="big">🚚</span>لا توجد ملفات مطابقة. أنشئ ملف شراء أو توريد أولاً من تبويب الملفات.</div>`;
-  return records.map(d=>`<div class="card supplier-track-card" data-supplier-track-card="${esc(d.id)}">
-    <div class="card-h"><div><b>📁 ${esc(supplierDossierDisplayName(d))}</b><div class="small muted">المورد: ${esc(d.supplierName||'—')} · ${esc(companyById(d.companyId).short)}${d.deliveryRef?` · المرجع: ${esc(d.deliveryRef)}`:''}</div></div><div class="spacer"></div><span class="badge ${d.deliveryStatus==='delivered'||d.deliveryStatus==='closed'?'green':'gold'}">${esc(supplierDeliveryStatusLabel(d.deliveryStatus))}</span></div>
-    <div class="grid3 supplier-track-fields">
-      <div class="field"><label>نوع الملف المالي</label>${supplierDossierTypeSelect(d.financeType||'',`data-track-field="financeType"`)}</div>
-      <div class="field"><label>رقم الاعتماد / مرجع الدفع</label><input data-track-field="financeRef" value="${esc(d.financeRef||'')}" placeholder="رقم الاعتماد أو الحوالة"></div>
-      <div class="field"><label>مرحلة الملف والتسليم</label>${supplierDeliveryStatusSelect(d.deliveryStatus||'',`data-track-field="deliveryStatus"`)}</div>
-      <div class="field"><label>موعد التسليم المتوقع</label><input type="date" data-track-field="expectedDeliveryDate" value="${esc(d.expectedDeliveryDate||'')}"></div>
-      <div class="field"><label>تاريخ الاستلام الفعلي</label><input type="date" data-track-field="actualDeliveryDate" value="${esc(d.actualDeliveryDate||'')}"></div>
-      <div class="field"><label>مرجع الشحنة / التسليم</label><input data-track-field="deliveryRef" value="${esc(d.deliveryRef||'')}"></div>
-      <div class="field span3"><label>ملاحظات المتابعة</label><textarea data-track-field="deliveryNotes" rows="2" placeholder="ملاحظات المصرف أو الشحن أو الجمارك أو الاستلام">${esc(d.deliveryNotes||'')}</textarea></div>
-    </div>
-    <div class="flex flex-wrap no-print" style="gap:8px;margin-top:12px"><button class="btn btn-primary btn-sm" data-supplier-track-save="${esc(d.id)}">💾 حفظ المتابعة</button><button class="btn btn-sm" data-supplier-dossier-mode="${esc(d.id)}">🔄 تغيير نوع الملف / الحالة</button><button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}">🖨 طباعة تقرير الملف</button></div>
-  </div>`).join('');
+  if(!records.length) return `<div class="empty"><span class="big">🚚</span>لا توجد ملفات مطابقة. أنشئ ملف شراء أو توريد أولاً من تبويب الوثائق.</div>`;
+  return `<div class="table-wrap supplier-tracking-table-wrap"><table class="tbl supplier-tracking-table"><thead><tr><th>المورد / الشركة</th><th>اسم الملف</th><th>الوضع المالي</th><th>مرجع الاعتماد / الدفع</th><th>مرحلة التسليم</th><th>التسليم المتوقع</th><th>الاستلام الفعلي</th><th>مرجع الشحنة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>${records.map(d=>`<tr data-supplier-track-card="${esc(d.id)}">
+    <td><b>${esc(d.supplierName||'—')}</b><div class="small muted">${esc(companyById(d.companyId).short)}</div></td>
+    <td>${esc(supplierDossierDisplayName(d))}</td>
+    <td>${supplierDossierTypeSelect(d.financeType||'',`data-track-field="financeType"`,false)}</td>
+    <td><input data-track-field="financeRef" value="${esc(d.financeRef||'')}" placeholder="مرجع مالي" aria-label="مرجع الاعتماد أو الدفع"></td>
+    <td>${supplierDeliveryStatusSelect(d.deliveryStatus||'',`data-track-field="deliveryStatus"`)}</td>
+    <td><input type="date" data-track-field="expectedDeliveryDate" value="${esc(d.expectedDeliveryDate||'')}" aria-label="موعد التسليم المتوقع"></td>
+    <td><input type="date" data-track-field="actualDeliveryDate" value="${esc(d.actualDeliveryDate||'')}" aria-label="تاريخ الاستلام الفعلي"></td>
+    <td><input data-track-field="deliveryRef" value="${esc(d.deliveryRef||'')}" placeholder="مرجع الشحنة" aria-label="مرجع الشحنة"></td>
+    <td><input data-track-field="deliveryNotes" value="${esc(d.deliveryNotes||'')}" placeholder="ملاحظات" aria-label="ملاحظات المتابعة"></td>
+    <td><div class="row-actions supplier-track-actions"><button class="btn btn-sm btn-primary" data-supplier-track-save="${esc(d.id)}">حفظ</button><button class="btn btn-sm" data-supplier-dossier-mode="${esc(d.id)}" title="تغيير الوضع أو المرحلة">تغيير الوضع</button><button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}" title="طباعة التقرير">🖨</button></div></td>
+  </tr>`).join('')}</tbody></table></div>`;
 }
 function supplierDossierModeModal(dossier){
   if(!dossier)return;
@@ -1010,7 +1014,7 @@ function printSupplierDossierReport(dossier){
   </div>`;
   printHTML(html);
 }
-function viewSupplierArchive(){
+function viewSupplierArchive(showArchiveTabs=true,showModes=true){
   const names=supplierNames();
   const selected=supplierArchiveFilter;
   const q=supplierArchiveSearch.trim().toLowerCase();
@@ -1045,12 +1049,13 @@ function viewSupplierArchive(){
     if(!name||(selected&&name!==selected)) return false;
     return !q||`${name} ${l.ref||''} ${l.tplName||''} ${l.subject||''}`.toLowerCase().includes(q);
   }).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-  return `${archiveSectionTabs()}
-    <div class="flex mb14 no-print">
-      <button class="btn ${supplierArchiveMode==='received'?'btn-primary':''}" data-supplier-mode="received">📥 الملفات والوثائق</button>
-      <button class="btn ${supplierArchiveMode==='tracking'?'btn-primary':''}" data-supplier-mode="tracking">🚚 متابعة الموردين والتسليم</button>
-      <button class="btn ${supplierArchiveMode==='issued'?'btn-primary':''}" data-supplier-mode="issued">📤 الوثائق الصادرة من الخطابات</button>
-    </div>
+  const sectionTabs=showArchiveTabs?archiveSectionTabs():'';
+  const modeTabs=showModes?`<div class="flex mb14 no-print">
+    <button class="btn ${supplierArchiveMode==='received'?'btn-primary':''}" data-supplier-mode="received">📥 الملفات والوثائق</button>
+    <button class="btn ${supplierArchiveMode==='tracking'?'btn-primary':''}" data-supplier-mode="tracking">🚚 متابعة الموردين والتسليم</button>
+    <button class="btn ${supplierArchiveMode==='issued'?'btn-primary':''}" data-supplier-mode="issued">📤 الوثائق الصادرة من الخطابات</button>
+  </div>`:'';
+  return `${sectionTabs}${modeTabs}
     <div class="card">
       <div class="card-h"><h3>${supplierArchiveMode==='received'?'📁 ملفات الشراء والتوريد للموردين':supplierArchiveMode==='tracking'?'🚚 متابعة ملفات الموردين والتسليم':'📤 الخطابات الصادرة للموردين'}</h3><div class="spacer"></div>
         ${supplierArchiveMode==='received'?'<button class="btn btn-primary btn-sm" data-supplier-delivery-new>+ إنشاء ملف شراء / توريد</button>':supplierArchiveMode==='tracking'?'<button class="btn btn-primary btn-sm" data-supplier-delivery-new>+ إنشاء ملف للمتابعة</button>':''}
@@ -1099,6 +1104,9 @@ function viewSupplierArchive(){
         </tbody></table></div>`:'<div class="empty"><span class="big">📤</span>لا توجد خطابات مرتبطة بالمورد حسب الفلاتر الحالية.</div>')}
     </div>`;
 }
+function viewSupplierTrackingPage(){archiveSection='suppliers';supplierArchiveMode='tracking';return viewSupplierArchive(false,false);}
+function viewSupplierDocumentsPage(){archiveSection='suppliers';supplierArchiveMode='received';return viewSupplierArchive(false,false);}
+function renderSupplierArchiveRoute(){render(currentRoute==='supplierTracking'||currentRoute==='supplierDocs'?currentRoute:'archive');}
 
 /* ============================================================
    الموظفون
@@ -1479,7 +1487,7 @@ function bindView(name){
     });
   }
   if(name==='new') bindComposer();
-  if(name==='archive') bindArchive();
+  if(name==='archive'||name==='supplierTracking'||name==='supplierDocs') bindArchive();
   if(name==='credits'){
     if(creditOpenId) bindCreditDetail(creditOpenId); else bindCredits();
   }
@@ -1709,7 +1717,7 @@ function supplierDeliveryModal(){
       const record={id:'supdel_'+uid(),supplierDelivery:true,supplierName:String(data.supplierName).trim(),dossierName:String(data.dossierName).trim(),financeType:data.financeType||'',financeRef:String(data.financeRef||'').trim(),deliveryRef:String(data.deliveryRef||'').trim(),deliveryDate:data.deliveryDate||'',expectedDeliveryDate:data.expectedDeliveryDate||'',actualDeliveryDate:'',deliveryStatus:'quote',deliveryNotes:'',companyId:data.companyId||DB.settings.activeCompany,notes:String(data.notes||'').trim(),documents,createdAt:Date.now(),updatedAt:Date.now()};
       DB.groupDocs.unshift(record);
       try{await persistDoc('group_doc',record);}catch(err){DB.groupDocs=DB.groupDocs.filter(d=>d.id!==record.id);throw err;}
-      bg.classList.remove('open');supplierArchiveFilter=record.supplierName;supplierArchiveOpenFolder=record.supplierName;supplierArchiveOpenDossier=record.id;supplierArchiveTypeFilter='';supplierArchiveSearch='';supplierArchiveFolderFilters[record.id]='';render('archive');toast('تم إنشاء ملف المورد، ويمكن إضافة وثائقه تدريجياً');
+      bg.classList.remove('open');supplierArchiveFilter=record.supplierName;supplierArchiveOpenFolder=record.supplierName;supplierArchiveOpenDossier=record.id;supplierArchiveTypeFilter='';supplierArchiveSearch='';supplierArchiveFolderFilters[record.id]='';renderSupplierArchiveRoute();toast('تم إنشاء ملف المورد، ويمكن إضافة وثائقه تدريجياً');
     }catch(err){button.disabled=false;toast('تعذّر إنشاء الملف أو حفظ وثائقه. تحقق من الاتصال وحاول مجدداً.','err');console.error('supplier dossier create failed',err);}
   };
 }
@@ -1735,7 +1743,7 @@ function supplierAddDocumentsModal(dossier){
       const newDocuments=await supplierDocumentsFromSelection(selectedFiles);
       dossier.documents=[...oldDocuments,...newDocuments];dossier.updatedAt=Date.now();
       await persistDoc('group_doc',dossier);
-      bg.classList.remove('open');supplierArchiveFilter=dossier.supplierName||'';supplierArchiveOpenFolder=dossier.supplierName||'';supplierArchiveOpenDossier=dossier.id;supplierArchiveTypeFilter='';supplierArchiveSearch='';render('archive');toast('تمت إضافة الوثائق إلى الملف');
+      bg.classList.remove('open');supplierArchiveFilter=dossier.supplierName||'';supplierArchiveOpenFolder=dossier.supplierName||'';supplierArchiveOpenDossier=dossier.id;supplierArchiveTypeFilter='';supplierArchiveSearch='';renderSupplierArchiveRoute();toast('تمت إضافة الوثائق إلى الملف');
     }catch(err){dossier.documents=oldDocuments;button.disabled=false;toast('تعذّر حفظ الوثائق. تحقق من الاتصال وحاول مجدداً.','err');console.error('supplier dossier append failed',err);}
   };
 }
@@ -1749,7 +1757,7 @@ function supplierRenameDossierModal(dossier){
   $('[data-supplier-dossier-name-save]',bg).onclick=async()=>{
     const value=$('#supplierDossierName',bg).value.trim();if(!value){toast('اسم الملف مطلوب','err');return;}
     const previous=dossier.dossierName;dossier.dossierName=value;dossier.updatedAt=Date.now();
-    try{await persistDoc('group_doc',dossier);bg.classList.remove('open');supplierArchiveFilter=dossier.supplierName||'';supplierArchiveOpenFolder=dossier.supplierName||'';supplierArchiveOpenDossier=dossier.id;render('archive');toast('تم تحديث اسم الملف');}
+    try{await persistDoc('group_doc',dossier);bg.classList.remove('open');supplierArchiveFilter=dossier.supplierName||'';supplierArchiveOpenFolder=dossier.supplierName||'';supplierArchiveOpenDossier=dossier.id;renderSupplierArchiveRoute();toast('تم تحديث اسم الملف');}
     catch(err){dossier.dossierName=previous;toast('تعذّر حفظ اسم الملف','err');}
   };
 }
@@ -1758,29 +1766,29 @@ function bindArchive(){
   $$('[data-archive-section]').forEach(b=>b.onclick=()=>{archiveSection=b.dataset.archiveSection;render('archive');});
   if(archiveSection==='suppliers'){
     $$('[data-supplier-mode]').forEach(b=>b.onclick=()=>{supplierArchiveMode=b.dataset.supplierMode;render('archive');});
-    const sf=$('#supplierArchiveFilter'); if(sf) sf.onchange=()=>{supplierArchiveFilter=sf.value;supplierArchiveOpenFolder=sf.value;supplierArchiveOpenDossier='';render('archive');};
-    const search=$('#supplierArchiveSearch'); if(search) search.oninput=()=>{supplierArchiveSearch=search.value;const pos=search.selectionStart;render('archive');const next=$('#supplierArchiveSearch');if(next){next.focus();next.setSelectionRange(pos,pos);}};
-    const nature=$('#supplierArchiveTypeFilter'); if(nature) nature.onchange=()=>{supplierArchiveTypeFilter=nature.value;render('archive');};
-    const financeFilter=$('#supplierArchiveFinanceFilter'); if(financeFilter) financeFilter.onchange=()=>{supplierArchiveFinanceFilter=financeFilter.value;render('archive');};
+    const sf=$('#supplierArchiveFilter'); if(sf) sf.onchange=()=>{supplierArchiveFilter=sf.value;supplierArchiveOpenFolder=sf.value;supplierArchiveOpenDossier='';renderSupplierArchiveRoute();};
+    const search=$('#supplierArchiveSearch'); if(search) search.oninput=()=>{supplierArchiveSearch=search.value;const pos=search.selectionStart;renderSupplierArchiveRoute();const next=$('#supplierArchiveSearch');if(next){next.focus();next.setSelectionRange(pos,pos);}};
+    const nature=$('#supplierArchiveTypeFilter'); if(nature) nature.onchange=()=>{supplierArchiveTypeFilter=nature.value;renderSupplierArchiveRoute();};
+    const financeFilter=$('#supplierArchiveFinanceFilter'); if(financeFilter) financeFilter.onchange=()=>{supplierArchiveFinanceFilter=financeFilter.value;renderSupplierArchiveRoute();};
     $$('[data-supplier-track-save]').forEach(button=>button.onclick=async()=>{
       const dossier=(DB.groupDocs||[]).find(d=>d.id===button.dataset.supplierTrackSave); if(!dossier)return;
       const card=button.closest('[data-supplier-track-card]'); if(!card)return;
       const previous={financeType:dossier.financeType,financeRef:dossier.financeRef,deliveryStatus:dossier.deliveryStatus,expectedDeliveryDate:dossier.expectedDeliveryDate,actualDeliveryDate:dossier.actualDeliveryDate,deliveryRef:dossier.deliveryRef,deliveryNotes:dossier.deliveryNotes,updatedAt:dossier.updatedAt};
       $$('[data-track-field]',card).forEach(field=>{dossier[field.dataset.trackField]=field.value;});
       dossier.updatedAt=Date.now();button.disabled=true;
-      try{await persistDoc('group_doc',dossier);supplierArchiveOpenDossier=dossier.id;render('archive');toast('تم حفظ متابعة الملف والتسليم');}
+      try{await persistDoc('group_doc',dossier);supplierArchiveOpenDossier=dossier.id;renderSupplierArchiveRoute();toast('تم حفظ متابعة الملف والتسليم');}
       catch(err){Object.assign(dossier,previous);button.disabled=false;toast('تعذّر حفظ متابعة الملف','err');}
     });
     $$('[data-supplier-dossier-print]').forEach(button=>button.onclick=()=>{const dossier=(DB.groupDocs||[]).find(d=>d.id===button.dataset.supplierDossierPrint);if(dossier)printSupplierDossierReport(dossier);});
     $$('[data-supplier-dossier-mode]').forEach(button=>button.onclick=()=>{const dossier=(DB.groupDocs||[]).find(d=>d.id===button.dataset.supplierDossierMode);if(dossier)supplierDossierModeModal(dossier);});
     $$('[data-supplier-folder]').forEach(folder=>folder.ontoggle=()=>{if(folder.open)supplierArchiveOpenFolder=folder.dataset.supplierFolder;else if(supplierArchiveOpenFolder===folder.dataset.supplierFolder){supplierArchiveOpenFolder='';supplierArchiveOpenDossier='';}});
     $$('[data-supplier-dossier]').forEach(dossier=>dossier.ontoggle=()=>{if(dossier.open){supplierArchiveOpenDossier=dossier.dataset.supplierDossier;const rec=(DB.groupDocs||[]).find(d=>d.id===supplierArchiveOpenDossier);if(rec)supplierArchiveOpenFolder=rec.supplierName||'';}else if(supplierArchiveOpenDossier===dossier.dataset.supplierDossier)supplierArchiveOpenDossier='';});
-    $$('[data-supplier-folder-filter]').forEach(select=>select.onchange=()=>{const dossierId=select.dataset.supplierFolderFilter;const dossier=(DB.groupDocs||[]).find(d=>d.id===dossierId);supplierArchiveFolderFilters[dossierId]=select.value;supplierArchiveOpenFolder=dossier?.supplierName||'';supplierArchiveOpenDossier=dossierId;render('archive');});
+    $$('[data-supplier-folder-filter]').forEach(select=>select.onchange=()=>{const dossierId=select.dataset.supplierFolderFilter;const dossier=(DB.groupDocs||[]).find(d=>d.id===dossierId);supplierArchiveFolderFilters[dossierId]=select.value;supplierArchiveOpenFolder=dossier?.supplierName||'';supplierArchiveOpenDossier=dossierId;renderSupplierArchiveRoute();});
     $$('[data-supplier-file-category]').forEach(select=>select.onchange=async()=>{
       const dossier=(DB.groupDocs||[]).find(d=>d.id===select.dataset.supplierFileCategory);
       const file=(dossier?.documents||[]).find(f=>f.id===select.dataset.supplierFileId); if(!file)return;
       const previous=file.nature;file.nature=select.value;dossier.updatedAt=Date.now();supplierArchiveOpenFolder=dossier.supplierName||'';supplierArchiveOpenDossier=dossier.id;
-      try{await persistDoc('group_doc',dossier);render('archive');toast('تم تحديث تصنيف الوثيقة');}
+      try{await persistDoc('group_doc',dossier);renderSupplierArchiveRoute();toast('تم تحديث تصنيف الوثيقة');}
       catch(err){file.nature=previous;toast('تعذّر حفظ تصنيف الوثيقة','err');}
     });
     const add=$('[data-supplier-delivery-new]'); if(add) add.onclick=()=>supplierDeliveryModal();
@@ -1790,7 +1798,7 @@ function bindArchive(){
       const rec=(DB.groupDocs||[]).find(d=>d.id===b.dataset.supplierDeliveryDelete); if(!rec) return;
       if(!confirm(`حذف ملف «${supplierDossierDisplayName(rec)}» للمورد «${rec.supplierName}» مع جميع وثائقه؟`)) return;
       DB.groupDocs=DB.groupDocs.filter(d=>d.id!==rec.id);
-      await persistDelete('group_doc',rec.id);supplierArchiveOpenDossier='';render('archive');toast('تم حذف الملف ووثائقه');
+      await persistDelete('group_doc',rec.id);supplierArchiveOpenDossier='';renderSupplierArchiveRoute();toast('تم حذف الملف ووثائقه');
     });
     $$('[data-supplier-file]').forEach(b=>b.onclick=()=>{
       const delivery=(DB.groupDocs||[]).find(d=>d.id===b.dataset.supplierFile);
