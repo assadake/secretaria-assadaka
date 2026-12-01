@@ -2976,6 +2976,36 @@ function renderTrackerCellHTML(col, val, showBadges, highlightCells) {
   return `<td class="${classes.join(' ')}">${txt ? esc(txt) : '—'}</td>`;
 }
 
+function supplierDailyTrackerRows(trk){
+  if(trk?.id!=='trk_daily')return [];
+  const q=String(trackerUI.q||'').trim().toLowerCase();
+  const filter=trackerUI.companyFilter||'all';
+  return (DB.groupDocs||[]).filter(d=>{
+    if(!d.supplierDelivery)return false;
+    const company=d.companyId||'all';
+    if(filter!=='all'&&company!=='all'&&company!==filter&&!(company==='aisbm'&&filter==='aisbm_legacy')&&!(company==='aisbm_legacy'&&filter==='aisbm'))return false;
+    const expected=String(d.expectedDeliveryDate||'');
+    const dueState=expected?expiryStatus(expected).state:'';
+    if(trackerUI.expFilter==='expired'&&(d.deliveryStatus==='delivered'||d.deliveryStatus==='closed'||dueState!=='expired'))return false;
+    if(trackerUI.expFilter==='alerts'&&(d.deliveryStatus==='delivered'||d.deliveryStatus==='closed'||!['expired','soon'].includes(dueState)))return false;
+    if(!q)return true;
+    return [d.supplierName,d.dossierName,d.financeType,d.financeRef,d.deliveryStatus,d.deliveryRef,d.expectedDeliveryDate].some(v=>String(v||'').toLowerCase().includes(q));
+  }).sort((a,b)=>String(a.expectedDeliveryDate||'9999-99-99').localeCompare(String(b.expectedDeliveryDate||'9999-99-99')));
+}
+function renderSupplierDailyTrackerTable(trk){
+  if(trk?.id!=='trk_daily')return '';
+  const dossiers=supplierDailyTrackerRows(trk);
+  return `<div class="exemplar-sheet supplier-daily-tracker">
+    <div class="card-h"><h3>🚚 متابعة ملفات الموردين والتسليم</h3><span class="badge blue">${dossiers.length} ملف</span><div class="spacer"></div><span class="small muted">تظهر هنا ملفات الموردين مع متابعة جدول الأعمال اليومي</span></div>
+    ${dossiers.length?`<div class="ex-table-wrap"><table class="ex-tbl"><thead><tr><th>ر</th><th>المورد</th><th>اسم الملف</th><th>نوع الملف</th><th>مرحلة التسليم</th><th>الموعد المتوقع</th><th>تاريخ الاستلام</th><th class="no-print">إجراءات</th></tr></thead><tbody>${dossiers.map((d,i)=>`<tr>
+      <td class="col-seq">${i+1}</td><td>${esc(d.supplierName||'—')}<div class="small muted">${esc(companyLabel(d.companyId||'all').label)}</div></td>
+      <td>${esc(d.dossierName||d.deliveryRef||'ملف مورد')}</td><td>${esc(supplierDossierTypeLabel(d.financeType))}${d.financeRef?`<div class="small muted" dir="ltr">${esc(d.financeRef)}</div>`:''}</td>
+      <td>${esc(supplierDeliveryStatusLabel(d.deliveryStatus))}</td><td class="col-ltr">${esc(d.expectedDeliveryDate||'—')}</td><td class="col-ltr">${esc(d.actualDeliveryDate||'—')}</td>
+      <td class="no-print"><div class="row-actions"><button class="btn btn-sm btn-primary" data-daily-supplier-mode="${esc(d.id)}" title="تغيير نوع الملف أو مرحلة التسليم">🔄 تغيير النوع / الحالة</button><button class="btn btn-sm" data-daily-supplier-open="${esc(d.id)}">فتح المتابعة</button></div></td>
+    </tr>`).join('')}</tbody></table></div>`:'<div class="empty"><span class="big">🚚</span>لا توجد ملفات موردين مطابقة للفلاتر الحالية.</div>'}
+  </div>`;
+}
+
 function viewTrackers() {
   ensureGroupDefaultsOn(DB);
   const trk = activeTracker();
@@ -3109,7 +3139,8 @@ function viewTrackers() {
       <span class="big">${esc(trk.icon || '📊')}</span>
       لا توجد سجلات مطابقة للبحث الحالي — أضف سطراً جديداً أو غيّر الفلتر
     </div>`}
-  </div>`;
+  </div>
+  ${renderSupplierDailyTrackerTable(trk)}`;
 }
 
 function bindTrackers() {
@@ -3160,6 +3191,15 @@ function bindTrackers() {
   $$('[data-row-edit]').forEach(b => b.onclick = () => {
     const row = (trk.rows || []).find(x => x.id === b.dataset.rowEdit);
     if (row) trackerRowModal(trk, row);
+  });
+
+  $$('[data-daily-supplier-mode]').forEach(b=>b.onclick=()=>{
+    const dossier=(DB.groupDocs||[]).find(d=>d.id===b.dataset.dailySupplierMode);
+    if(dossier)supplierDossierModeModal(dossier);
+  });
+  $$('[data-daily-supplier-open]').forEach(b=>b.onclick=()=>{
+    const dossier=(DB.groupDocs||[]).find(d=>d.id===b.dataset.dailySupplierOpen);if(!dossier)return;
+    archiveSection='suppliers';supplierArchiveMode='tracking';supplierArchiveFilter=dossier.supplierName||'';supplierArchiveSearch='';supplierArchiveFinanceFilter='';go('archive');
   });
 
   $$('[data-row-doc]').forEach(b => b.onclick=()=>{
@@ -5073,8 +5113,27 @@ function renderSupplierTrackingList(records){
       <div class="field"><label>مرجع الشحنة / التسليم</label><input data-track-field="deliveryRef" value="${esc(d.deliveryRef||'')}"></div>
       <div class="field span3"><label>ملاحظات المتابعة</label><textarea data-track-field="deliveryNotes" rows="2" placeholder="ملاحظات المصرف أو الشحن أو الجمارك أو الاستلام">${esc(d.deliveryNotes||'')}</textarea></div>
     </div>
-    <div class="flex flex-wrap no-print" style="gap:8px;margin-top:12px"><button class="btn btn-primary btn-sm" data-supplier-track-save="${esc(d.id)}">💾 حفظ المتابعة</button><button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}">🖨 طباعة تقرير الملف</button></div>
+    <div class="flex flex-wrap no-print" style="gap:8px;margin-top:12px"><button class="btn btn-primary btn-sm" data-supplier-track-save="${esc(d.id)}">💾 حفظ المتابعة</button><button class="btn btn-sm" data-supplier-dossier-mode="${esc(d.id)}">🔄 تغيير نوع الملف / الحالة</button><button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}">🖨 طباعة تقرير الملف</button></div>
   </div>`).join('');
+}
+function supplierDossierModeModal(dossier){
+  if(!dossier)return;
+  const bg=$('#modalBg');
+  bg.innerHTML=`<div class="modal" style="max-width:520px"><div class="modal-h"><h3>🔄 تغيير نوع الملف وحالته</h3><div class="spacer"></div><button class="btn btn-sm" data-close>✕</button></div>
+    <div class="modal-b"><p class="small muted">الملف: <b>${esc(supplierDossierDisplayName(dossier))}</b> — المورد: ${esc(dossier.supplierName||'—')}</p>
+      <div class="grid2"><div class="field"><label>نوع الملف المالي</label>${supplierDossierTypeSelect(dossier.financeType||'',`id="supplierDossierModeType"`,false)}</div>
+      <div class="field"><label>مرحلة الملف والتسليم</label>${supplierDeliveryStatusSelect(dossier.deliveryStatus||'',`id="supplierDossierModeStatus"`)}</div></div>
+    </div><div class="modal-f"><button class="btn btn-primary" data-supplier-mode-save>💾 حفظ التغيير</button><button class="btn" data-close>إلغاء</button></div></div>`;
+  bg.classList.add('open');$$('[data-close]',bg).forEach(b=>b.onclick=()=>bg.classList.remove('open'));
+  $('[data-supplier-mode-save]',bg).onclick=async event=>{
+    const saveButton=event.currentTarget;
+    const type=$('#supplierDossierModeType',bg).value,status=$('#supplierDossierModeStatus',bg).value;
+    if(!type||!status)return toast('اختر نوع الملف ومرحلة التسليم','err');
+    const previous={financeType:dossier.financeType,deliveryStatus:dossier.deliveryStatus,updatedAt:dossier.updatedAt};
+    dossier.financeType=type;dossier.deliveryStatus=status;dossier.updatedAt=Date.now();saveButton.disabled=true;
+    try{await persistDoc('group_doc',dossier);bg.classList.remove('open');render(currentRoute);toast('تم تحديث نوع الملف ومرحلة التسليم');}
+    catch(err){Object.assign(dossier,previous);saveButton.disabled=false;toast('تعذّر حفظ التغيير','err');}
+  };
 }
 function printSupplierDossierReport(dossier){
   if(!dossier)return;
@@ -5172,6 +5231,7 @@ function viewSupplierArchive(){
                     <label class="small">تصفية الملف حسب طبيعة الوثيقة</label>${supplierDocNatureSelect(dossierFilter,`data-supplier-folder-filter="${esc(d.id)}"`)}
                     <span class="small muted">${dossierFiles.length} وثيقة معروضة</span><div class="spacer"></div>
                     <button class="btn btn-sm" data-supplier-dossier-rename="${esc(d.id)}">✎ تغيير اسم الملف</button>
+                    <button class="btn btn-sm" data-supplier-dossier-mode="${esc(d.id)}">🔄 تغيير النوع / الحالة</button>
                     <button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}">🖨 تقرير الملف</button>
                     <button class="btn btn-sm btn-primary" data-supplier-dossier-add="${esc(d.id)}">+ إضافة وثائق</button>
                     <button class="btn btn-sm btn-red" data-supplier-delivery-delete="${esc(d.id)}">حذف الملف</button>
@@ -5861,6 +5921,7 @@ function bindArchive(){
       catch(err){Object.assign(dossier,previous);button.disabled=false;toast('تعذّر حفظ متابعة الملف','err');}
     });
     $$('[data-supplier-dossier-print]').forEach(button=>button.onclick=()=>{const dossier=(DB.groupDocs||[]).find(d=>d.id===button.dataset.supplierDossierPrint);if(dossier)printSupplierDossierReport(dossier);});
+    $$('[data-supplier-dossier-mode]').forEach(button=>button.onclick=()=>{const dossier=(DB.groupDocs||[]).find(d=>d.id===button.dataset.supplierDossierMode);if(dossier)supplierDossierModeModal(dossier);});
     $$('[data-supplier-folder]').forEach(folder=>folder.ontoggle=()=>{if(folder.open)supplierArchiveOpenFolder=folder.dataset.supplierFolder;else if(supplierArchiveOpenFolder===folder.dataset.supplierFolder){supplierArchiveOpenFolder='';supplierArchiveOpenDossier='';}});
     $$('[data-supplier-dossier]').forEach(dossier=>dossier.ontoggle=()=>{if(dossier.open){supplierArchiveOpenDossier=dossier.dataset.supplierDossier;const rec=(DB.groupDocs||[]).find(d=>d.id===supplierArchiveOpenDossier);if(rec)supplierArchiveOpenFolder=rec.supplierName||'';}else if(supplierArchiveOpenDossier===dossier.dataset.supplierDossier)supplierArchiveOpenDossier='';});
     $$('[data-supplier-folder-filter]').forEach(select=>select.onchange=()=>{const dossierId=select.dataset.supplierFolderFilter;const dossier=(DB.groupDocs||[]).find(d=>d.id===dossierId);supplierArchiveFolderFilters[dossierId]=select.value;supplierArchiveOpenFolder=dossier?.supplierName||'';supplierArchiveOpenDossier=dossierId;render('archive');});
