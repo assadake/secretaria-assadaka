@@ -940,6 +940,8 @@ body.nav-open{overflow:hidden}
 .supplier-dossier>summary::after{content:'⌄';margin-inline-start:auto;color:var(--muted);font-size:17px}
 .supplier-dossier[open]>summary::after{content:'⌃'}
 .supplier-dossier-body{padding:10px 12px 12px}
+.supplier-dossier-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.supplier-dossier-tabs .btn{white-space:nowrap}
 .supplier-dossier-meta{padding:2px 8px 8px}
 .supplier-dossier-empty{padding:18px;margin:8px 0}
 .supplier-folder-toolbar{align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);margin-bottom:10px}
@@ -4956,6 +4958,7 @@ let supplierArchiveTypeFilter='';
 let supplierArchiveFolderFilters={};
 let supplierArchiveOpenFolder='';
 let supplierArchiveOpenDossier='';
+let supplierArchiveDossierTab={};
 let supplierArchiveFinanceFilter='';
 const SUPPLIER_DOSSIER_TYPES=[
   {id:'lc',label:'اعتماد مستندي'},
@@ -4982,8 +4985,15 @@ const SUPPLIER_DOC_NATURES=[
   {id:'final_receipt',label:'استلام نهائي / محضر استلام',icon:'📦'},
   {id:'certificate',label:'شهادة / ترخيص',icon:'📜'},
   {id:'contract',label:'عقد / اتفاقية',icon:'🤝'},
+  {id:'commercial_registry',label:'السجل التجاري',icon:'🏢'},
+  {id:'chamber_commerce',label:'شهادة غرفة التجارة',icon:'🏛️'},
+  {id:'tax_registration',label:'شهادة التسجيل الضريبي',icon:'🧾'},
+  {id:'business_license',label:'رخصة مزاولة النشاط',icon:'📜'},
+  {id:'company_statute',label:'عقد التأسيس / النظام الأساسي',icon:'⚖️'},
+  {id:'legal_authorization',label:'تفويض قانوني',icon:'✍️'},
   {id:'other',label:'أخرى',icon:'📄'},
 ];
+const SUPPLIER_LEGAL_DOC_NATURE_IDS=['commercial_registry','chamber_commerce','tax_registration','business_license','company_statute','legal_authorization','certificate','contract'];
 function supplierDocNatureSelect(selected='',attrs='',includeAll=true){
   return `<select ${attrs}>${includeAll?'<option value="">كل أنواع الوثائق</option>':''}${SUPPLIER_DOC_NATURES.map(n=>`<option value="${n.id}" ${n.id===selected?'selected':''}>${n.icon} ${esc(n.label)}</option>`).join('')}</select>`;
 }
@@ -5191,22 +5201,29 @@ function viewSupplierArchive(showArchiveTabs=true,showModes=true){
           <div class="supplier-folder-body">
             ${entries.map(({dossier:d,dossierName,files})=>{
               const dossierFilter=supplierArchiveFolderFilters[d.id]||'';
-              const dossierFiles=files.filter(f=>!dossierFilter||(f.nature||'other')===dossierFilter);
+              const dossierTab=supplierArchiveDossierTab[d.id]||'all';
+              const legalFiles=files.filter(f=>SUPPLIER_LEGAL_DOC_NATURE_IDS.includes(f.nature||'other'));
+              const dossierBaseFiles=dossierTab==='legal'?legalFiles:files;
+              const dossierFiles=dossierBaseFiles.filter(f=>!dossierFilter||(f.nature||'other')===dossierFilter);
               const dossierOpen=supplierArchiveOpenDossier===d.id;
               return `<details class="supplier-dossier" data-supplier-dossier="${esc(d.id)}" ${dossierOpen?'open':''}>
                 <summary><span class="folder-icon">📁</span><b>${esc(dossierName)}</b><span class="badge blue">${dossierFiles.length} وثيقة</span><span class="badge ${d.financeType==='lc'?'gold':'grey'}">${esc(supplierDossierTypeLabel(d.financeType))}</span><span class="badge grey">${esc(supplierDeliveryStatusLabel(d.deliveryStatus))}</span>${d.deliveryRef?`<span class="badge grey">مرجع: ${esc(d.deliveryRef)}</span>`:''}<span class="small muted">${d.deliveryDate?fdate(d.deliveryDate,'short'):'دون تاريخ'}</span></summary>
                 <div class="supplier-dossier-body">
                   <div class="supplier-dossier-meta small muted">${esc(companyById(d.companyId).short)}${d.notes?` · ${esc(d.notes)}`:''}</div>
+                  <div class="supplier-dossier-tabs no-print">
+                    <button class="btn btn-sm ${dossierTab==='all'?'btn-primary':''}" data-supplier-docs-dossier="${esc(d.id)}" data-supplier-docs-tab="all">📁 جميع الوثائق (${files.length})</button>
+                    <button class="btn btn-sm ${dossierTab==='legal'?'btn-primary':''}" data-supplier-docs-dossier="${esc(d.id)}" data-supplier-docs-tab="legal">⚖ الوثائق القانونية (${legalFiles.length})</button>
+                  </div>
                   <div class="toolbar no-print supplier-folder-toolbar">
                     <label class="small">تصفية الملف حسب طبيعة الوثيقة</label>${supplierDocNatureSelect(dossierFilter,`data-supplier-folder-filter="${esc(d.id)}"`)}
                     <span class="small muted">${dossierFiles.length} وثيقة معروضة</span><div class="spacer"></div>
                     <button class="btn btn-sm" data-supplier-dossier-rename="${esc(d.id)}">✎ تغيير اسم الملف</button>
                     <button class="btn btn-sm" data-supplier-dossier-mode="${esc(d.id)}">🔄 تغيير النوع / الحالة</button>
                     <button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}">🖨 تقرير الملف</button>
-                    <button class="btn btn-sm btn-primary" data-supplier-dossier-add="${esc(d.id)}">+ إضافة وثائق</button>
+                    <button class="btn btn-sm btn-primary" data-supplier-dossier-add="${esc(d.id)}">${dossierTab==='legal'?'+ إضافة وثائق قانونية':'+ إضافة وثائق'}</button>
                     <button class="btn btn-sm btn-red" data-supplier-delivery-delete="${esc(d.id)}">حذف الملف</button>
                   </div>
-                  ${dossierFiles.length?`<div class="table-wrap"><table class="tbl"><thead><tr><th>الوثيقة</th><th>اسم الملف</th><th>طبيعة الوثيقة</th><th>الحجم</th><th>إجراء</th></tr></thead><tbody>${dossierFiles.map(f=>`<tr><td>${esc(f.title||f.fileName)}</td><td>${esc(f.fileName)}</td><td><select data-supplier-file-category="${esc(d.id)}" data-supplier-file-id="${esc(f.id)}">${SUPPLIER_DOC_NATURES.map(n=>`<option value="${n.id}" ${n.id===(f.nature||'other')?'selected':''}>${n.icon} ${esc(n.label)}</option>`).join('')}</select></td><td>${f.size?`${(f.size/1024).toFixed(0)} ك.ب`:'—'}</td><td><button class="btn btn-sm" data-supplier-file="${esc(d.id)}" data-supplier-file-id="${esc(f.id)}">فتح / تنزيل</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty supplier-dossier-empty"><span class="big">📄</span>هذا الملف جاهز. أضف مستندات طلب عرض الأسعار، المصرف، الشحن والجمارك، ثم مستند الاستلام النهائي.</div>'}
+                  ${dossierFiles.length?`<div class="table-wrap"><table class="tbl"><thead><tr><th>الوثيقة</th><th>اسم الملف</th><th>طبيعة الوثيقة</th><th>الحجم</th><th>إجراء</th></tr></thead><tbody>${dossierFiles.map(f=>`<tr><td>${esc(f.title||f.fileName)}</td><td>${esc(f.fileName)}</td><td><select data-supplier-file-category="${esc(d.id)}" data-supplier-file-id="${esc(f.id)}">${SUPPLIER_DOC_NATURES.map(n=>`<option value="${n.id}" ${n.id===(f.nature||'other')?'selected':''}>${n.icon} ${esc(n.label)}</option>`).join('')}</select></td><td>${f.size?`${(f.size/1024).toFixed(0)} ك.ب`:'—'}</td><td><button class="btn btn-sm" data-supplier-file="${esc(d.id)}" data-supplier-file-id="${esc(f.id)}">فتح / تنزيل</button></td></tr>`).join('')}</tbody></table></div>`:dossierTab==='legal'?'<div class="empty supplier-dossier-empty"><span class="big">⚖️</span>لا توجد وثائق قانونية في هذا الملف. أضف السجل التجاري أو شهادة غرفة التجارة أو التسجيل الضريبي، ثم صنّف كل وثيقة.</div>':'<div class="empty supplier-dossier-empty"><span class="big">📄</span>هذا الملف جاهز. أضف مستندات طلب عرض الأسعار، المصرف، الشحن والجمارك، ثم مستند الاستلام النهائي.</div>'}
                 </div>
               </details>`;
             }).join('')}
@@ -5815,7 +5832,7 @@ function supplierDeliveryModal(){
       <div class="field span2"><label>ملاحظات</label><textarea name="notes" rows="2" placeholder="وصف العملية أو معلومات التوريد"></textarea></div>
       <div class="field span2"><label>وثائق أولية (اختياري)</label><input id="supplierFiles" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx"><div class="small muted mt8">يمكن إنشاء الملف الآن وإضافة الوثائق لاحقاً، من طلب عرض الأسعار حتى الاستلام النهائي. حد أقصى 5 ميغابايت لكل ملف و10 ميغابايت في كل ajout.</div><div class="supplier-upload-list mt8" id="supplierFilesList"><span class="small muted">لا توجد وثائق مختارة</span></div></div>
     </form></div>
-    <div class="modal-f"><button class="btn btn-primary" data-supplier-delivery-save>إنشاء الملف</button><button class="btn" data-close>إلغاء</button></div>
+    <div class="modal-f"><button class="btn btn-primary" data-supplier-delivery-save>إنشاء الملف وإضافته إلى متابعة الموردين</button><button class="btn" data-close>إلغاء</button></div>
   </div>`;
   bg.classList.add('open'); $$('[data-close]',bg).forEach(b=>b.onclick=()=>bg.classList.remove('open'));
   bindSupplierUploadPicker(bg,selectedFiles);
@@ -5831,7 +5848,7 @@ function supplierDeliveryModal(){
       const record={id:'supdel_'+uid(),supplierDelivery:true,supplierName:String(data.supplierName).trim(),dossierName:String(data.dossierName).trim(),financeType:data.financeType||'',financeRef:String(data.financeRef||'').trim(),deliveryRef:String(data.deliveryRef||'').trim(),deliveryDate:data.deliveryDate||'',expectedDeliveryDate:data.expectedDeliveryDate||'',actualDeliveryDate:'',deliveryStatus:'quote',deliveryNotes:'',companyId:data.companyId||DB.settings.activeCompany,notes:String(data.notes||'').trim(),documents,createdAt:Date.now(),updatedAt:Date.now()};
       DB.groupDocs.unshift(record);
       try{await persistDoc('group_doc',record);}catch(err){DB.groupDocs=DB.groupDocs.filter(d=>d.id!==record.id);throw err;}
-      bg.classList.remove('open');supplierArchiveFilter=record.supplierName;supplierArchiveOpenFolder=record.supplierName;supplierArchiveOpenDossier=record.id;supplierArchiveTypeFilter='';supplierArchiveSearch='';supplierArchiveFolderFilters[record.id]='';renderSupplierArchiveRoute();toast('تم إنشاء ملف المورد، ويمكن إضافة وثائقه تدريجياً');
+      bg.classList.remove('open');supplierArchiveFilter=record.supplierName;supplierArchiveOpenFolder=record.supplierName;supplierArchiveOpenDossier=record.id;supplierArchiveTypeFilter='';supplierArchiveFinanceFilter=record.financeType||'';supplierArchiveSearch=record.dossierName;supplierArchiveFolderFilters[record.id]='';go('supplierTracking');toast('تم إنشاء الملف وإضافته مباشرةً إلى جدول متابعة الموردين');
     }catch(err){button.disabled=false;toast('تعذّر إنشاء الملف أو حفظ وثائقه. تحقق من الاتصال وحاول مجدداً.','err');console.error('supplier dossier create failed',err);}
   };
 }
@@ -5897,6 +5914,10 @@ function bindArchive(){
     $$('[data-supplier-dossier-mode]').forEach(button=>button.onclick=()=>{const dossier=(DB.groupDocs||[]).find(d=>d.id===button.dataset.supplierDossierMode);if(dossier)supplierDossierModeModal(dossier);});
     $$('[data-supplier-folder]').forEach(folder=>folder.ontoggle=()=>{if(folder.open)supplierArchiveOpenFolder=folder.dataset.supplierFolder;else if(supplierArchiveOpenFolder===folder.dataset.supplierFolder){supplierArchiveOpenFolder='';supplierArchiveOpenDossier='';}});
     $$('[data-supplier-dossier]').forEach(dossier=>dossier.ontoggle=()=>{if(dossier.open){supplierArchiveOpenDossier=dossier.dataset.supplierDossier;const rec=(DB.groupDocs||[]).find(d=>d.id===supplierArchiveOpenDossier);if(rec)supplierArchiveOpenFolder=rec.supplierName||'';}else if(supplierArchiveOpenDossier===dossier.dataset.supplierDossier)supplierArchiveOpenDossier='';});
+    $$('[data-supplier-docs-tab]').forEach(button=>button.onclick=()=>{
+      const dossierId=button.dataset.supplierDocsDossier;const dossier=(DB.groupDocs||[]).find(d=>d.id===dossierId);if(!dossier)return;
+      supplierArchiveDossierTab[dossierId]=button.dataset.supplierDocsTab||'all';supplierArchiveFolderFilters[dossierId]='';supplierArchiveTypeFilter='';supplierArchiveOpenFolder=dossier.supplierName||'';supplierArchiveOpenDossier=dossierId;renderSupplierArchiveRoute();
+    });
     $$('[data-supplier-folder-filter]').forEach(select=>select.onchange=()=>{const dossierId=select.dataset.supplierFolderFilter;const dossier=(DB.groupDocs||[]).find(d=>d.id===dossierId);supplierArchiveFolderFilters[dossierId]=select.value;supplierArchiveOpenFolder=dossier?.supplierName||'';supplierArchiveOpenDossier=dossierId;renderSupplierArchiveRoute();});
     $$('[data-supplier-file-category]').forEach(select=>select.onchange=async()=>{
       const dossier=(DB.groupDocs||[]).find(d=>d.id===select.dataset.supplierFileCategory);
