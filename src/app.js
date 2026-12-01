@@ -837,6 +837,20 @@ let supplierArchiveTypeFilter='';
 let supplierArchiveFolderFilters={};
 let supplierArchiveOpenFolder='';
 let supplierArchiveOpenDossier='';
+let supplierArchiveFinanceFilter='';
+const SUPPLIER_DOSSIER_TYPES=[
+  {id:'lc',label:'اعتماد مستندي'},
+  {id:'cash',label:'نقدي'},
+];
+const SUPPLIER_DELIVERY_STATUSES=[
+  {id:'quote',label:'طلب عرض أسعار'},
+  {id:'ordered',label:'تم تأكيد أمر الشراء'},
+  {id:'finance',label:'إجراء مصرفي / دفع'},
+  {id:'shipped',label:'تم الشحن'},
+  {id:'customs',label:'تخليص جمركي'},
+  {id:'delivered',label:'تم الاستلام'},
+  {id:'closed',label:'مكتمل / مغلق'},
+];
 const SUPPLIER_DOC_NATURES=[
   {id:'quote_request',label:'طلب عرض أسعار',icon:'📨'},
   {id:'quotation',label:'عرض أسعار / فاتورة مبدئية',icon:'🧾'},
@@ -853,6 +867,14 @@ const SUPPLIER_DOC_NATURES=[
 ];
 function supplierDocNatureSelect(selected='',attrs='',includeAll=true){
   return `<select ${attrs}>${includeAll?'<option value="">كل أنواع الوثائق</option>':''}${SUPPLIER_DOC_NATURES.map(n=>`<option value="${n.id}" ${n.id===selected?'selected':''}>${n.icon} ${esc(n.label)}</option>`).join('')}</select>`;
+}
+function supplierDossierTypeLabel(id){return SUPPLIER_DOSSIER_TYPES.find(x=>x.id===id)?.label||'غير محدد';}
+function supplierDeliveryStatusLabel(id){return SUPPLIER_DELIVERY_STATUSES.find(x=>x.id===id)?.label||'غير محدد';}
+function supplierDeliveryStatusSelect(selected='',attrs=''){
+  return `<select ${attrs}><option value="">غير محدد</option>${SUPPLIER_DELIVERY_STATUSES.map(x=>`<option value="${x.id}" ${x.id===selected?'selected':''}>${esc(x.label)}</option>`).join('')}</select>`;
+}
+function supplierDossierTypeSelect(selected='',attrs='',includeBlank=true){
+  return `<select ${attrs}>${includeBlank?'<option value="">غير محدد</option>':''}${SUPPLIER_DOSSIER_TYPES.map(x=>`<option value="${x.id}" ${x.id===selected?'selected':''}>${esc(x.label)}</option>`).join('')}</select>`;
 }
 function supplierNames(){
   const names=[];
@@ -929,11 +951,58 @@ function supplierDossierDisplayName(record){
   if(record?.deliveryDate) return `ملف توريد ${record.deliveryDate}`;
   return `ملف قديم ${String(record?.id||'').slice(-6)}`;
 }
+function renderSupplierTrackingList(records){
+  if(!records.length) return `<div class="empty"><span class="big">🚚</span>لا توجد ملفات مطابقة. أنشئ ملف شراء أو توريد أولاً من تبويب الملفات.</div>`;
+  return records.map(d=>`<div class="card supplier-track-card" data-supplier-track-card="${esc(d.id)}">
+    <div class="card-h"><div><b>📁 ${esc(supplierDossierDisplayName(d))}</b><div class="small muted">المورد: ${esc(d.supplierName||'—')} · ${esc(companyById(d.companyId).short)}${d.deliveryRef?` · المرجع: ${esc(d.deliveryRef)}`:''}</div></div><div class="spacer"></div><span class="badge ${d.deliveryStatus==='delivered'||d.deliveryStatus==='closed'?'green':'gold'}">${esc(supplierDeliveryStatusLabel(d.deliveryStatus))}</span></div>
+    <div class="grid3 supplier-track-fields">
+      <div class="field"><label>نوع الملف المالي</label>${supplierDossierTypeSelect(d.financeType||'',`data-track-field="financeType"`)}</div>
+      <div class="field"><label>رقم الاعتماد / مرجع الدفع</label><input data-track-field="financeRef" value="${esc(d.financeRef||'')}" placeholder="رقم الاعتماد أو الحوالة"></div>
+      <div class="field"><label>مرحلة الملف والتسليم</label>${supplierDeliveryStatusSelect(d.deliveryStatus||'',`data-track-field="deliveryStatus"`)}</div>
+      <div class="field"><label>موعد التسليم المتوقع</label><input type="date" data-track-field="expectedDeliveryDate" value="${esc(d.expectedDeliveryDate||'')}"></div>
+      <div class="field"><label>تاريخ الاستلام الفعلي</label><input type="date" data-track-field="actualDeliveryDate" value="${esc(d.actualDeliveryDate||'')}"></div>
+      <div class="field"><label>مرجع الشحنة / التسليم</label><input data-track-field="deliveryRef" value="${esc(d.deliveryRef||'')}"></div>
+      <div class="field span3"><label>ملاحظات المتابعة</label><textarea data-track-field="deliveryNotes" rows="2" placeholder="ملاحظات المصرف أو الشحن أو الجمارك أو الاستلام">${esc(d.deliveryNotes||'')}</textarea></div>
+    </div>
+    <div class="flex flex-wrap no-print" style="gap:8px;margin-top:12px"><button class="btn btn-primary btn-sm" data-supplier-track-save="${esc(d.id)}">💾 حفظ المتابعة</button><button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}">🖨 طباعة تقرير الملف</button></div>
+  </div>`).join('');
+}
+function printSupplierDossierReport(dossier){
+  if(!dossier)return;
+  const co=companyById(dossier.companyId);
+  const docs=dossier.documents||[];
+  const natureLabel=id=>SUPPLIER_DOC_NATURES.find(x=>x.id===id)?.label||'أخرى';
+  const html=`<div class="sheet first-page" data-layout="${esc(co.layout||'ais')}">
+    ${renderCompanyHeaderHTML(co,{title:'تقرير متابعة ملف مورد وتسليم',subtitle:supplierDossierDisplayName(dossier),metaLine:`تاريخ التقرير: ${todayISO()} · المورد: ${dossier.supplierName||'—'}`})}
+    <div class="sheet-content">
+      <h3 style="color:#12305f;margin:0 0 10px">بيانات الملف والمتابعة</h3>
+      <table class="ex-tbl supplier-report-table"><tbody>
+        <tr><th>اسم المورد</th><td>${esc(dossier.supplierName||'—')}</td><th>اسم الملف</th><td>${esc(supplierDossierDisplayName(dossier))}</td></tr>
+        <tr><th>نوع الملف</th><td>${esc(supplierDossierTypeLabel(dossier.financeType))}</td><th>رقم الاعتماد / مرجع الدفع</th><td dir="ltr">${esc(dossier.financeRef||'—')}</td></tr>
+        <tr><th>مرجع الشراء / الشحنة</th><td dir="ltr">${esc(dossier.deliveryRef||'—')}</td><th>الشركة المستلمة</th><td>${esc(co.short||'—')}</td></tr>
+        <tr><th>مرحلة الملف</th><td>${esc(supplierDeliveryStatusLabel(dossier.deliveryStatus))}</td><th>موعد التسليم المتوقع</th><td dir="ltr">${esc(dossier.expectedDeliveryDate||'—')}</td></tr>
+        <tr><th>تاريخ الاستلام الفعلي</th><td dir="ltr">${esc(dossier.actualDeliveryDate||'—')}</td><th>تاريخ فتح الملف</th><td dir="ltr">${esc(dossier.deliveryDate||'—')}</td></tr>
+        <tr><th>ملاحظات الملف</th><td colspan="3" style="white-space:pre-line">${esc(dossier.deliveryNotes||dossier.notes||'—')}</td></tr>
+      </tbody></table>
+      <h3 style="color:#12305f;margin:18px 0 8px">قائمة وثائق الملف (${docs.length})</h3>
+      ${docs.length?`<table class="ex-tbl supplier-report-table"><thead><tr><th>م</th><th>طبيعة الوثيقة</th><th>عنوان الوثيقة</th><th>اسم الملف</th><th>الحجم</th></tr></thead><tbody>${docs.map((f,i)=>`<tr><td>${i+1}</td><td>${esc(natureLabel(f.nature))}</td><td>${esc(f.title||f.fileName||'—')}</td><td>${esc(f.fileName||'—')}</td><td>${f.size?`${(f.size/1024).toFixed(0)} ك.ب`:'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="small muted">لا توجد وثائق مرفقة حتى الآن.</div>'}
+      <div class="report-sign-row" style="margin-top:22px"><div class="sbox">إعداد ومتابعة المورد<div class="sline">الاسم والتوقيع</div></div><div class="sbox">المراجعة المالية / الجمركية<div class="sline">الاسم والتوقيع</div></div><div class="sbox">اعتماد الإدارة<div class="sline">التوقيع والختم</div></div></div>
+    </div>
+  </div>`;
+  printHTML(html);
+}
 function viewSupplierArchive(){
   const names=supplierNames();
   const selected=supplierArchiveFilter;
   const q=supplierArchiveSearch.trim().toLowerCase();
   const rawReceived=(DB.groupDocs||[]).filter(d=>d.supplierDelivery).sort((a,b)=>(b.deliveryDate||'').localeCompare(a.deliveryDate||''));
+  const trackingDossiers=rawReceived.filter(d=>{
+    const supplier=String(d.supplierName||'').trim();
+    if(selected&&supplier!==selected) return false;
+    if(supplierArchiveFinanceFilter&&(d.financeType||'')!==supplierArchiveFinanceFilter) return false;
+    const text=`${supplier} ${supplierDossierDisplayName(d)} ${d.deliveryRef||''} ${d.financeRef||''} ${d.deliveryStatus||''}`.toLowerCase();
+    return !q||text.includes(q);
+  });
   const folderData={};
   rawReceived.forEach(d=>{
     const supplier=String(d.supplierName||'').trim()||'مورد غير محدد';
@@ -959,19 +1028,21 @@ function viewSupplierArchive(){
   }).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   return `${archiveSectionTabs()}
     <div class="flex mb14 no-print">
-      <button class="btn ${supplierArchiveMode==='received'?'btn-primary':''}" data-supplier-mode="received">📥 الوثائق الواردة</button>
+      <button class="btn ${supplierArchiveMode==='received'?'btn-primary':''}" data-supplier-mode="received">📥 الملفات والوثائق</button>
+      <button class="btn ${supplierArchiveMode==='tracking'?'btn-primary':''}" data-supplier-mode="tracking">🚚 متابعة الموردين والتسليم</button>
       <button class="btn ${supplierArchiveMode==='issued'?'btn-primary':''}" data-supplier-mode="issued">📤 الوثائق الصادرة من الخطابات</button>
     </div>
     <div class="card">
-      <div class="card-h"><h3>${supplierArchiveMode==='received'?'📁 ملفات الشراء والتوريد للموردين':'📤 الخطابات الصادرة للموردين'}</h3><div class="spacer"></div>
-        ${supplierArchiveMode==='received'?'<button class="btn btn-primary btn-sm" data-supplier-delivery-new>+ إنشاء ملف شراء / توريد</button>':''}
+      <div class="card-h"><h3>${supplierArchiveMode==='received'?'📁 ملفات الشراء والتوريد للموردين':supplierArchiveMode==='tracking'?'🚚 متابعة ملفات الموردين والتسليم':'📤 الخطابات الصادرة للموردين'}</h3><div class="spacer"></div>
+        ${supplierArchiveMode==='received'?'<button class="btn btn-primary btn-sm" data-supplier-delivery-new>+ إنشاء ملف شراء / توريد</button>':supplierArchiveMode==='tracking'?'<button class="btn btn-primary btn-sm" data-supplier-delivery-new>+ إنشاء ملف للمتابعة</button>':''}
       </div>
       <div class="toolbar no-print supplier-archive-filters">
         <div class="search"><span class="mg">🔍</span><input id="supplierArchiveSearch" placeholder="بحث بالمورد أو اسم الملف أو المرجع أو الوثيقة..." value="${esc(supplierArchiveSearch)}"></div>
         <label class="small">المورد</label>
         <select id="supplierArchiveFilter"><option value="">كل الموردين</option>${names.map(n=>`<option value="${esc(n)}" ${n===selected?'selected':''}>${esc(n)}</option>`).join('')}</select>
         ${supplierArchiveMode==='received'?`<label class="small">طبيعة الوثيقة</label>${supplierDocNatureSelect(supplierArchiveTypeFilter,'id="supplierArchiveTypeFilter"')}`:''}
-        <span class="small muted">${supplierArchiveMode==='received'?`${dossierCount} ملف توريد · ${receivedDocCount} وثيقة · ${suppliers.length} مورد`:`${issued.length} خطاب مرتبط`}</span>
+        ${supplierArchiveMode==='tracking'?`<label class="small">نوع الملف</label><select id="supplierArchiveFinanceFilter"><option value="">كل الأنواع</option>${SUPPLIER_DOSSIER_TYPES.map(x=>`<option value="${x.id}" ${supplierArchiveFinanceFilter===x.id?'selected':''}>${esc(x.label)}</option>`).join('')}</select>`:''}
+        <span class="small muted">${supplierArchiveMode==='received'?`${dossierCount} ملف توريد · ${receivedDocCount} وثيقة · ${suppliers.length} مورد`:supplierArchiveMode==='tracking'?`${trackingDossiers.length} ملف للمتابعة`:`${issued.length} خطاب مرتبط`}</span>
       </div>
       ${supplierArchiveMode==='received' ? (suppliers.length?suppliers.map(supplier=>{
         const entries=folderData[supplier];
@@ -985,13 +1056,14 @@ function viewSupplierArchive(){
               const dossierFiles=files.filter(f=>!dossierFilter||(f.nature||'other')===dossierFilter);
               const dossierOpen=supplierArchiveOpenDossier===d.id;
               return `<details class="supplier-dossier" data-supplier-dossier="${esc(d.id)}" ${dossierOpen?'open':''}>
-                <summary><span class="folder-icon">📁</span><b>${esc(dossierName)}</b><span class="badge blue">${dossierFiles.length} وثيقة</span>${d.deliveryRef?`<span class="badge grey">مرجع: ${esc(d.deliveryRef)}</span>`:''}<span class="small muted">${d.deliveryDate?fdate(d.deliveryDate,'short'):'دون تاريخ'}</span></summary>
+                <summary><span class="folder-icon">📁</span><b>${esc(dossierName)}</b><span class="badge blue">${dossierFiles.length} وثيقة</span><span class="badge ${d.financeType==='lc'?'gold':'grey'}">${esc(supplierDossierTypeLabel(d.financeType))}</span><span class="badge grey">${esc(supplierDeliveryStatusLabel(d.deliveryStatus))}</span>${d.deliveryRef?`<span class="badge grey">مرجع: ${esc(d.deliveryRef)}</span>`:''}<span class="small muted">${d.deliveryDate?fdate(d.deliveryDate,'short'):'دون تاريخ'}</span></summary>
                 <div class="supplier-dossier-body">
                   <div class="supplier-dossier-meta small muted">${esc(companyById(d.companyId).short)}${d.notes?` · ${esc(d.notes)}`:''}</div>
                   <div class="toolbar no-print supplier-folder-toolbar">
                     <label class="small">تصفية الملف حسب طبيعة الوثيقة</label>${supplierDocNatureSelect(dossierFilter,`data-supplier-folder-filter="${esc(d.id)}"`)}
                     <span class="small muted">${dossierFiles.length} وثيقة معروضة</span><div class="spacer"></div>
                     <button class="btn btn-sm" data-supplier-dossier-rename="${esc(d.id)}">✎ تغيير اسم الملف</button>
+                    <button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}">🖨 تقرير الملف</button>
                     <button class="btn btn-sm btn-primary" data-supplier-dossier-add="${esc(d.id)}">+ إضافة وثائق</button>
                     <button class="btn btn-sm btn-red" data-supplier-delivery-delete="${esc(d.id)}">حذف الملف</button>
                   </div>
@@ -1001,7 +1073,7 @@ function viewSupplierArchive(){
             }).join('')}
           </div>
         </details>`;
-      }).join(''):'<div class="empty"><span class="big">📁</span>لا توجد ملفات مطابقة للفلاتر. أنشئ ملفاً باسم العملية أو التوريد، ثم أضف وثائقه تدريجياً.</div>') : (issued.length?`
+      }).join(''):'<div class="empty"><span class="big">📁</span>لا توجد ملفات مطابقة للفلاتر. أنشئ ملفاً باسم العملية أو التوريد، ثم أضف وثائقه تدريجياً.</div>') : supplierArchiveMode==='tracking' ? renderSupplierTrackingList(trackingDossiers) : (issued.length?`
         <div class="table-wrap"><table class="tbl"><thead><tr><th>المورد</th><th>رقم الخطاب</th><th>النموذج</th><th>الموضوع</th><th>الشركة</th><th>تاريخ الإنشاء</th><th>إجراءات</th></tr></thead><tbody>
         ${issued.map(l=>`<tr><td>${esc(l.supplierName||l.values?._archiveSupplier||l.values?.supplierName)}</td><td class="ref">${esc(l.ref)}</td><td>${esc(l.tplName||'')}</td><td>${esc(l.subject||'—')}</td><td>${esc(l.companyShort||'')}</td><td>${fdate(toISO(l.createdAt),'short')}</td><td><div class="row-actions"><button class="btn btn-sm btn-icon" data-open="${esc(l.id)}" title="عرض">👁</button><button class="btn btn-sm btn-icon" data-edit="${esc(l.id)}" title="تعديل">✏️</button><button class="btn btn-sm btn-icon" data-print="${esc(l.id)}" title="طباعة">🖨</button></div></td></tr>`).join('')}
         </tbody></table></div>`:'<div class="empty"><span class="big">📤</span>لا توجد خطابات مرتبطة بالمورد حسب الفلاتر الحالية.</div>')}
@@ -1592,8 +1664,11 @@ function supplierDeliveryModal(){
     <div class="modal-b"><form id="supplierDeliveryForm" class="grid2">
       <div class="field span2"><label>اسم المورد <span class="req">*</span></label><input name="supplierName" list="supplierDeliveryNames" required placeholder="اسم الشركة / المورد"><datalist id="supplierDeliveryNames">${supplierNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="field span2"><label>اسم الملف الذي تختارونه <span class="req">*</span></label><input name="dossierName" required placeholder="مثال: توريد مواد التعبئة — الدفعة الأولى"></div>
+      <div class="field"><label>نوع الملف المالي <span class="req">*</span></label><select name="financeType" required><option value="">— اختر —</option>${SUPPLIER_DOSSIER_TYPES.map(x=>`<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></div>
       <div class="field"><label>رقم / مرجع الشراء أو التسليم</label><input name="deliveryRef" placeholder="رقم الطلب أو الشحنة"></div>
+      <div class="field"><label>رقم الاعتماد / مرجع الدفع</label><input name="financeRef" placeholder="رقم الاعتماد المستندي أو الحوالة النقدية"></div>
       <div class="field"><label>التاريخ</label><input type="date" name="deliveryDate" value="${todayISO()}"></div>
+      <div class="field"><label>موعد التسليم المتوقع</label><input type="date" name="expectedDeliveryDate"></div>
       <div class="field"><label>الشركة المستلمة</label><select name="companyId">${DB.companies.map(c=>`<option value="${esc(c.id)}" ${c.id===DB.settings.activeCompany?'selected':''}>${esc(c.short)}</option>`).join('')}</select></div>
       <div class="field span2"><label>ملاحظات</label><textarea name="notes" rows="2" placeholder="وصف العملية أو معلومات التوريد"></textarea></div>
       <div class="field span2"><label>وثائق أولية (اختياري)</label><input id="supplierFiles" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx"><div class="small muted mt8">يمكن إنشاء الملف الآن وإضافة الوثائق لاحقاً، من طلب عرض الأسعار حتى الاستلام النهائي. حد أقصى 5 ميغابايت لكل ملف و10 ميغابايت في كل ajout.</div><div class="supplier-upload-list mt8" id="supplierFilesList"><span class="small muted">لا توجد وثائق مختارة</span></div></div>
@@ -1611,7 +1686,7 @@ function supplierDeliveryModal(){
     button.disabled=true;
     try{
       const documents=await supplierDocumentsFromSelection(selectedFiles);
-      const record={id:'supdel_'+uid(),supplierDelivery:true,supplierName:String(data.supplierName).trim(),dossierName:String(data.dossierName).trim(),deliveryRef:String(data.deliveryRef||'').trim(),deliveryDate:data.deliveryDate||'',companyId:data.companyId||DB.settings.activeCompany,notes:String(data.notes||'').trim(),documents,createdAt:Date.now(),updatedAt:Date.now()};
+      const record={id:'supdel_'+uid(),supplierDelivery:true,supplierName:String(data.supplierName).trim(),dossierName:String(data.dossierName).trim(),financeType:data.financeType||'',financeRef:String(data.financeRef||'').trim(),deliveryRef:String(data.deliveryRef||'').trim(),deliveryDate:data.deliveryDate||'',expectedDeliveryDate:data.expectedDeliveryDate||'',actualDeliveryDate:'',deliveryStatus:'quote',deliveryNotes:'',companyId:data.companyId||DB.settings.activeCompany,notes:String(data.notes||'').trim(),documents,createdAt:Date.now(),updatedAt:Date.now()};
       DB.groupDocs.unshift(record);
       try{await persistDoc('group_doc',record);}catch(err){DB.groupDocs=DB.groupDocs.filter(d=>d.id!==record.id);throw err;}
       bg.classList.remove('open');supplierArchiveFilter=record.supplierName;supplierArchiveOpenFolder=record.supplierName;supplierArchiveOpenDossier=record.id;supplierArchiveTypeFilter='';supplierArchiveSearch='';supplierArchiveFolderFilters[record.id]='';render('archive');toast('تم إنشاء ملف المورد، ويمكن إضافة وثائقه تدريجياً');
@@ -1666,6 +1741,17 @@ function bindArchive(){
     const sf=$('#supplierArchiveFilter'); if(sf) sf.onchange=()=>{supplierArchiveFilter=sf.value;supplierArchiveOpenFolder=sf.value;supplierArchiveOpenDossier='';render('archive');};
     const search=$('#supplierArchiveSearch'); if(search) search.oninput=()=>{supplierArchiveSearch=search.value;const pos=search.selectionStart;render('archive');const next=$('#supplierArchiveSearch');if(next){next.focus();next.setSelectionRange(pos,pos);}};
     const nature=$('#supplierArchiveTypeFilter'); if(nature) nature.onchange=()=>{supplierArchiveTypeFilter=nature.value;render('archive');};
+    const financeFilter=$('#supplierArchiveFinanceFilter'); if(financeFilter) financeFilter.onchange=()=>{supplierArchiveFinanceFilter=financeFilter.value;render('archive');};
+    $$('[data-supplier-track-save]').forEach(button=>button.onclick=async()=>{
+      const dossier=(DB.groupDocs||[]).find(d=>d.id===button.dataset.supplierTrackSave); if(!dossier)return;
+      const card=button.closest('[data-supplier-track-card]'); if(!card)return;
+      const previous={financeType:dossier.financeType,financeRef:dossier.financeRef,deliveryStatus:dossier.deliveryStatus,expectedDeliveryDate:dossier.expectedDeliveryDate,actualDeliveryDate:dossier.actualDeliveryDate,deliveryRef:dossier.deliveryRef,deliveryNotes:dossier.deliveryNotes,updatedAt:dossier.updatedAt};
+      $$('[data-track-field]',card).forEach(field=>{dossier[field.dataset.trackField]=field.value;});
+      dossier.updatedAt=Date.now();button.disabled=true;
+      try{await persistDoc('group_doc',dossier);supplierArchiveOpenDossier=dossier.id;render('archive');toast('تم حفظ متابعة الملف والتسليم');}
+      catch(err){Object.assign(dossier,previous);button.disabled=false;toast('تعذّر حفظ متابعة الملف','err');}
+    });
+    $$('[data-supplier-dossier-print]').forEach(button=>button.onclick=()=>{const dossier=(DB.groupDocs||[]).find(d=>d.id===button.dataset.supplierDossierPrint);if(dossier)printSupplierDossierReport(dossier);});
     $$('[data-supplier-folder]').forEach(folder=>folder.ontoggle=()=>{if(folder.open)supplierArchiveOpenFolder=folder.dataset.supplierFolder;else if(supplierArchiveOpenFolder===folder.dataset.supplierFolder){supplierArchiveOpenFolder='';supplierArchiveOpenDossier='';}});
     $$('[data-supplier-dossier]').forEach(dossier=>dossier.ontoggle=()=>{if(dossier.open){supplierArchiveOpenDossier=dossier.dataset.supplierDossier;const rec=(DB.groupDocs||[]).find(d=>d.id===supplierArchiveOpenDossier);if(rec)supplierArchiveOpenFolder=rec.supplierName||'';}else if(supplierArchiveOpenDossier===dossier.dataset.supplierDossier)supplierArchiveOpenDossier='';});
     $$('[data-supplier-folder-filter]').forEach(select=>select.onchange=()=>{const dossierId=select.dataset.supplierFolderFilter;const dossier=(DB.groupDocs||[]).find(d=>d.id===dossierId);supplierArchiveFolderFilters[dossierId]=select.value;supplierArchiveOpenFolder=dossier?.supplierName||'';supplierArchiveOpenDossier=dossierId;render('archive');});
