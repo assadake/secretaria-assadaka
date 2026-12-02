@@ -1171,7 +1171,7 @@ function viewEmployees(){
 function employeesTable(list){
   if(!list.length) return `<div class="empty"><span class="big">👥</span>لا يوجد موظفون بعد — أضف الموظفين لتسريع إعداد الخطابات</div>`;
   return `<div class="table-wrap"><table class="tbl">
-    <thead><tr><th>الاسم</th><th>الوظيفة</th><th>القسم / الإدارة</th><th>الرقم الوطني</th><th>تاريخ الالتحاق</th><th>الشركة</th><th style="text-align:left">إجراءات</th></tr></thead>
+    <thead><tr><th>الاسم</th><th>الوظيفة</th><th>القسم / الإدارة</th><th>الرقم الوطني</th><th>تاريخ الالتحاق</th><th>الشركة</th><th>قطع الهوية</th><th style="text-align:left">إجراءات</th></tr></thead>
     <tbody>${list.map(e=>`<tr>
       <td><b>${esc(e.name)}</b></td>
       <td class="small">${esc(e.position||'—')}</td>
@@ -1179,6 +1179,7 @@ function employeesTable(list){
       <td class="small muted">${esc(e.nationalId||'—')}</td>
       <td class="small muted">${e.hireDate? fdate(e.hireDate,'short'):'—'}</td>
       <td class="small">${esc(companyById(e.companyId).short)}</td>
+      <td><button class="btn btn-sm" data-emp-identity="${esc(e.id)}">📎 ${(e.identityDocuments||[]).length} ملفات</button></td>
       <td><div class="row-actions">
         <button class="btn btn-sm btn-icon" data-emp-edit="${e.id}" title="تعديل">✏️</button>
         <button class="btn btn-sm btn-icon" data-emp-del="${e.id}" title="حذف">🗑</button>
@@ -1955,6 +1956,7 @@ function bindEmployees(){
 }
 function bindEmployeeRows(){
   $$('[data-emp-edit]').forEach(b=>b.onclick = ()=>employeeModal(DB.employees.find(e=>e.id===b.dataset.empEdit)));
+  $$('[data-emp-identity]').forEach(b=>b.onclick=()=>employeeModal(DB.employees.find(e=>e.id===b.dataset.empIdentity)));
   $$('[data-emp-del]').forEach(b=>b.onclick = async ()=>{
     if(confirm('حذف هذا الموظف من القائمة؟')){
       DB.employees = DB.employees.filter(e=>e.id!==b.dataset.empDel);
@@ -1964,9 +1966,11 @@ function bindEmployeeRows(){
   });
 }
 function employeeModal(emp){
-  const e = emp || {id:'', name:'', position:'', department:'', nationalId:'', hireDate:'', companyId:DB.settings.activeCompany, phone:''};
+  const e = emp || {id:'', name:'', position:'', department:'', nationalId:'', hireDate:'', companyId:DB.settings.activeCompany, phone:'',identityDocuments:[]};
+  const selectedIdentityFiles=[];
+  const removedIdentityIds=new Set();
   const bg = $('#modalBg');
-  bg.innerHTML = `<div class="modal">
+  bg.innerHTML = `<div class="modal" style="max-width:760px">
     <div class="modal-h"><h3>${emp?'تعديل بيانات موظف':'إضافة موظف'}</h3><div class="spacer"></div><button class="btn btn-sm" data-close>✕</button></div>
     <div class="modal-b">
       <form id="empForm" class="grid2">
@@ -1978,35 +1982,77 @@ function employeeModal(emp){
         <div class="field"><label>الهاتف</label><input name="phone" value="${esc(e.phone||'')}"></div>
         <div class="field"><label>الشركة</label>
           <select name="companyId">${DB.companies.map(c=>`<option value="${c.id}" ${c.id===(e.companyId||DB.settings.activeCompany)?'selected':''}>${esc(c.short)}</option>`).join('')}</select></div>
+        <div class="field span2 employee-identity-field"><label>وثائق الهوية والمستندات الشخصية (يمكن اختيار عدة ملفات)</label>
+          <input id="empIdentityFiles" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp">
+          <div class="small muted mt8">يدعم PDF والصور. الحد الأقصى 5 ميغابايت للملف و12 ميغابايت لمجموع مرفقات الموظف. تُحفظ الملفات ضمن سجل الموظف ويمكن تنزيلها أو إزالتها لاحقاً.</div>
+          <div id="empIdentityList" class="employee-identity-list mt8"></div>
+        </div>
       </form>
     </div>
-    <div class="modal-f"><button class="btn btn-primary" data-save>حفظ</button><button class="btn" data-close>إلغاء</button></div>
+    <div class="modal-f"><button class="btn btn-primary" data-save>حفظ البيانات والمستندات</button><button class="btn" data-close>إلغاء</button></div>
   </div>`;
   bg.classList.add('open');
   $$('[data-close]',bg).forEach(b=>b.onclick=()=>bg.classList.remove('open'));
+  const identityInput=$('#empIdentityFiles',bg);
+  const identityList=$('#empIdentityList',bg);
+  const paintIdentityFiles=()=>{
+    const saved=(e.identityDocuments||[]).filter(doc=>!removedIdentityIds.has(doc.id));
+    identityList.innerHTML=[
+      ...saved.map(doc=>`<div class="employee-identity-row"><span>🪪 ${esc(doc.fileName||'مستند هوية')} <small class="muted">(${((doc.size||0)/1024).toFixed(0)} ك.ب)</small></span><div class="row-actions"><button type="button" class="btn btn-sm" data-emp-identity-download="${esc(doc.id)}">تنزيل</button><button type="button" class="btn btn-sm btn-red" data-emp-identity-remove="${esc(doc.id)}">إزالة</button></div></div>`),
+      ...selectedIdentityFiles.map((file,index)=>`<div class="employee-identity-row"><span>📄 ${esc(file.name)} <small class="muted">(${(file.size/1024).toFixed(0)} ك.ب) — سيُحفظ عند الضغط على حفظ</small></span><button type="button" class="btn btn-sm btn-red" data-emp-identity-pending-remove="${index}">إلغاء الإضافة</button></div>`),
+    ].join('')||'<span class="small muted">لا توجد مستندات مرفقة.</span>';
+    $$('[data-emp-identity-download]',identityList).forEach(button=>button.onclick=()=>{
+      const doc=saved.find(item=>item.id===button.dataset.empIdentityDownload);if(!doc?.fileData)return toast('ملف الهوية غير متاح','err');
+      const link=document.createElement('a');link.href=doc.fileData;link.download=doc.fileName||'identity-document';document.body.appendChild(link);link.click();link.remove();
+    });
+    $$('[data-emp-identity-remove]',identityList).forEach(button=>button.onclick=()=>{removedIdentityIds.add(button.dataset.empIdentityRemove);paintIdentityFiles();});
+    $$('[data-emp-identity-pending-remove]',identityList).forEach(button=>button.onclick=()=>{selectedIdentityFiles.splice(Number(button.dataset.empIdentityPendingRemove),1);paintIdentityFiles();});
+  };
+  if(identityInput)identityInput.onchange=()=>{
+    const allowed=/\.(pdf|png|jpe?g|webp)$/i;
+    const incoming=[...identityInput.files];
+    const invalid=incoming.filter(file=>!allowed.test(file.name));
+    if(invalid.length)toast('نوع غير مدعوم: استخدم PDF أو PNG أو JPG أو WEBP','err');
+    const valid=incoming.filter(file=>allowed.test(file.name));
+    const existingBytes=(e.identityDocuments||[]).filter(doc=>!removedIdentityIds.has(doc.id)).reduce((sum,doc)=>sum+(Number(doc.size)||0),0);
+    const selectedBytes=selectedIdentityFiles.reduce((sum,file)=>sum+file.size,0);
+    const tooLarge=valid.some(file=>file.size>5*1024*1024);
+    if(tooLarge)toast('الحد الأقصى لحجم كل مستند هو 5 ميغابايت','err');
+    const acceptable=valid.filter(file=>file.size<=5*1024*1024);
+    if(existingBytes+selectedBytes+acceptable.reduce((sum,file)=>sum+file.size,0)>12*1024*1024){
+      toast('تجاوزت الملفات حد 12 ميغابايت لكل موظف؛ أزل بعض الملفات أو اختر ملفات أصغر','err');
+    }else selectedIdentityFiles.push(...acceptable);
+    identityInput.value='';paintIdentityFiles();
+  };
+  paintIdentityFiles();
   $('[data-save]',bg).onclick = async ()=>{
     const saveButton=$('[data-save]',bg);
     const f = $('#empForm'); const data = Object.fromEntries(new FormData(f).entries());
     if(!data.name.trim()){ toast('الاسم مطلوب','err'); f.querySelector('[name=name]').focus(); return; }
     saveButton.disabled=true;
     try{
+      const addedDocuments=await Promise.all(selectedIdentityFiles.map(async file=>({
+        id:'empid_'+uid(),fileName:file.name,fileType:file.type||'application/octet-stream',size:file.size,
+        fileData:await fileToDataURL(file),createdAt:Date.now(),
+      })));
+      data.identityDocuments=[...(e.identityDocuments||[]).filter(doc=>!removedIdentityIds.has(doc.id)),...addedDocuments];
       if(emp){
-        const previous={...emp};
+        const previous={...emp,identityDocuments:[...(emp.identityDocuments||[])]};
         Object.assign(emp,data);
         try{ await persistDoc('employee',emp); }
         catch(err){ Object.assign(emp,previous); throw err; }
-        toast('تم التحديث');
+        toast('تم تحديث بيانات الموظف ومستنداته');
       } else {
         const ne={id:uid(),...data};
         DB.employees.push(ne);
         try{ await persistDoc('employee',ne); }
-        catch(err){ DB.employees=DB.employees.filter(e=>e.id!==ne.id); throw err; }
-        toast('تمت الإضافة');
+        catch(err){ DB.employees=DB.employees.filter(item=>item.id!==ne.id); throw err; }
+        toast('تمت إضافة الموظف ومستنداته');
       }
       bg.classList.remove('open'); render('employees');
     }catch(err){
       saveButton.disabled=false;
-      toast('تعذّر حفظ بيانات الموظف. تحقق من الاتصال ثم أعد المحاولة.','err');
+      toast('تعذّر حفظ بيانات الموظف أو مستنداته. تحقق من الاتصال والحجم ثم أعد المحاولة.','err');
       console.error('employee save failed',err);
     }
   };

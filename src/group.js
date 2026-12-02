@@ -1429,7 +1429,7 @@ function groupDocModal(existing, trackerContext=null) {
               <option value="all" ${d.companyId === 'all' ? 'selected' : ''}>مشترك لجميع الشركات</option>
               ${(DB.companies || []).map(c => `<option value="${c.id}" ${d.companyId === c.id ? 'selected' : ''}>${esc(c.short)} — ${esc(c.code)}</option>`).join('')}
             </select>
-            <div class="small muted" style="margin-top:4px">تُطبع هذه الوثيقة بحسب شعار الشركة وترويستها عند الطباعة.</div>
+            <div class="small muted" style="margin-top:4px">تُطبع الوثيقة بترويسة الشركة المختارة، أو بترويستي الشركتين عندما تكون مشتركة لجميع الشركات.</div>
           </div>
           <div class="field span2">
             <label>الجهة المصدرة / الطرف المتعاقد</label>
@@ -1585,21 +1585,29 @@ function previewGroupAttachment(doc) {
   $$('[data-close]', bg).forEach(b => b.onclick = () => bg.classList.remove('open'));
 }
 
+function groupDocPrintHeader(doc, cat){
+  const companies=doc.companyId&&doc.companyId!=='all'
+    ?[(DB.companies||[]).find(c=>c.id===doc.companyId)].filter(Boolean)
+    :(DB.companies||[]).filter(c=>c.active!==false);
+  const subtitle=`${cat.name}${doc.docNo?'  —  رقم المرجع: '+doc.docNo:''}`;
+  if(doc.companyId&&doc.companyId!=='all'){
+    const company=companies[0]||activeCompany();
+    return renderCompanyHeaderHTML(company,{title:doc.title,subtitle,metaLine:`الشركة: ${company.short} — ${company.code}`});
+  }
+  if(companies.length<2){
+    const company=companies[0]||activeCompany();
+    return renderCompanyHeaderHTML(company,{title:doc.title,subtitle,metaLine:'وثيقة مشتركة لجميع الشركات'});
+  }
+  return `<div class="common-companies-print-header">${companies.map(company=>`<div class="common-company-header">${renderCompanyHeaderHTML(company,{title:doc.title,subtitle:`${company.short} — ${company.code}`,metaLine:`${cat.name}${doc.docNo?'  —  رقم المرجع: '+doc.docNo:''} • وثيقة مشتركة لجميع الشركات`})}</div>`).join('')}</div>`;
+}
 function printGroupDocSheet(doc) {
   setDynamicPrintOrientation('portrait-margin');
   const cat = catMeta(doc.category);
-  const co = (doc.companyId && doc.companyId !== 'all')
-    ? (DB.companies || []).find(c => c.id === doc.companyId)
-    : activeCompany();
   const isImg = doc.fileData && /^data:image\//i.test(doc.fileData);
 
   const html = `
     <div class="report-print">
-      ${renderCompanyHeaderHTML(co, {
-        title: doc.title,
-        subtitle: `${cat.name}${doc.docNo ? '  —  رقم المرجع: ' + doc.docNo : ''}`,
-        metaLine: `الشركة: ${co ? co.short + ' — ' + co.code : '—'}`,
-      })}
+      ${groupDocPrintHeader(doc,cat)}
       <table class="ex-tbl" style="margin-bottom:6mm">
         <tbody>
           <tr>
