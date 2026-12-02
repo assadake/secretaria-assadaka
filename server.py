@@ -20,6 +20,7 @@ Générer un hash de mot de passe :  python server.py --hash-password "VotreMotD
 
 import base64
 import getpass
+import gzip
 import hashlib
 import hmac
 import io
@@ -984,6 +985,26 @@ def _web_update_allowed():
     return not IS_CLOUD
 
 
+def gzip_response_body(body, accept_encoding, content_type):
+    """Compress text responses when the client advertises gzip support."""
+    if len(body) < 1024 or not content_type.startswith(('text/', 'application/json', 'application/javascript', 'image/svg+xml')):
+        return body, False
+    for encoding in (accept_encoding or '').split(','):
+        parts = [part.strip() for part in encoding.split(';')]
+        if parts[0].lower() != 'gzip':
+            continue
+        quality = 1.0
+        for part in parts[1:]:
+            if part.lower().startswith('q='):
+                try:
+                    quality = float(part[2:])
+                except ValueError:
+                    quality = 0.0
+        if quality > 0:
+            return gzip.compress(body, compresslevel=5, mtime=0), True
+    return body, False
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = 'Secretariat/' + APP_VERSION
     protocol_version = 'HTTP/1.1'
@@ -1014,10 +1035,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _json(self, obj, code=200, headers=None):
         body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        body, compressed = gzip_response_body(body, self.headers.get('Accept-Encoding', ''), 'application/json')
         self.send_response(code)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('Vary', 'Accept-Encoding')
+        if compressed:
+            self.send_header('Content-Encoding', 'gzip')
         self._security_headers()
         for k, v in (headers or {}).items():
             self.send_header(k, v)
@@ -1103,10 +1128,15 @@ class Handler(SimpleHTTPRequestHandler):
                 data = f.read()
         except OSError:
             return self._json({'error': 'read error'}, 500)
+        data, compressed = gzip_response_body(data, self.headers.get('Accept-Encoding', ''), ctype)
         self.send_response(200)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'no-cache' if ext in ('.html', '.js', '.css') else 'max-age=3600')
+        if ctype.startswith(('text/', 'application/json', 'application/javascript', 'image/svg+xml')):
+            self.send_header('Vary', 'Accept-Encoding')
+        if compressed:
+            self.send_header('Content-Encoding', 'gzip')
         self._security_headers()
         self.end_headers()
         if self.command != 'HEAD':

@@ -931,6 +931,10 @@ body.nav-open{overflow:hidden}
 .supplier-folder-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
 .supplier-folder-tabs .btn{white-space:nowrap}
 .supplier-legal-archive .toolbar{margin-bottom:10px}
+.employee-identity-list{display:grid;gap:8px}
+.employee-identity-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#f8fafd}
+.employee-identity-row .row-actions{flex-wrap:nowrap}
+@media(max-width:640px){.employee-identity-row{align-items:flex-start;flex-direction:column}.employee-identity-row .row-actions{width:100%}}
 .supplier-dossier-meta{padding:2px 8px 8px}
 .supplier-dossier-empty{padding:18px;margin:8px 0}
 .supplier-folder-toolbar{align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);margin-bottom:10px}
@@ -945,4 +949,9 @@ body.nav-open{overflow:hidden}
 .supplier-track-actions{min-width:230px}
 .supplier-report-table th{white-space:nowrap;background:#e8eef7}
 .supplier-report-table td{vertical-align:top}
+.common-companies-print-header{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:6mm}
+.common-companies-print-header .dual-header{height:100%;padding:5px!important;border:1px solid #dbe2ee;border-radius:6px}
+.common-companies-print-header .dual-header h2{font-size:11pt}
+.common-companies-print-header .dual-header .sub,.common-companies-print-header .dual-header .meta-line{font-size:8pt}
+@media(max-width:640px){.common-companies-print-header{grid-template-columns:1fr}}
 @media(max-width:640px){.supplier-folder>summary,.supplier-dossier>summary{flex-wrap:wrap}.supplier-upload-row{align-items:stretch;flex-direction:column}.supplier-upload-row select{max-width:100%;width:100%}}
