@@ -1989,6 +1989,35 @@ function bindEmployeeRows(){
     }
   });
 }
+function employeeIdentityIsImage(file){return file.type.startsWith('image/')||/\.(png|jpe?g|webp)$/i.test(file.name);}
+async function compressEmployeeIdentityImage(file){
+  const targetSize=2*1024*1024;
+  if(!employeeIdentityIsImage(file)||file.size<=targetSize)return file;
+  if(typeof createImageBitmap!=='function')throw new Error('تعذّر فتح الصورة لضغطها في هذا المتصفح');
+  const bitmap=await createImageBitmap(file);
+  try{
+    let scale=Math.min(1,2200/Math.max(bitmap.width,bitmap.height));
+    for(let pass=0;pass<5;pass++){
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const context=canvas.getContext('2d');
+      if(!context)throw new Error('تعذّر تجهيز الصورة للضغط');
+      context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      for(const quality of [0.86,0.78,0.70,0.62]){
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+        if(blob&&blob.size<=2.5*1024*1024){
+          const name=file.name.replace(/\.[^.]+$/,'')+'.jpg';
+          const compressed=new File([blob],name,{type:'image/jpeg',lastModified:file.lastModified});
+          compressed.originalSize=file.size;
+          return compressed;
+        }
+      }
+      scale*=0.82;
+    }
+  }finally{bitmap.close?.();}
+  throw new Error('تعذّر ضغط الصورة إلى حجم مناسب؛ جرّب صورة أصغر');
+}
 function employeeModal(emp){
   const e = emp || {id:'', name:'', position:'', department:'', nationalId:'', hireDate:'', companyId:DB.settings.activeCompany, phone:'',identityDocuments:[]};
   const selectedIdentityFiles=[];
@@ -2008,7 +2037,7 @@ function employeeModal(emp){
           <select name="companyId">${DB.companies.map(c=>`<option value="${c.id}" ${c.id===(e.companyId||DB.settings.activeCompany)?'selected':''}>${esc(c.short)}</option>`).join('')}</select></div>
         <div class="field span2 employee-identity-field"><label>وثائق الهوية والمستندات الشخصية (يمكن اختيار عدة ملفات)</label>
           <input id="empIdentityFiles" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp">
-          <div class="small muted mt8">يدعم PDF والصور. الحد الأقصى 5 ميغابايت للملف و12 ميغابايت لمجموع مرفقات الموظف. تُحفظ الملفات ضمن سجل الموظف ويمكن تنزيلها أو إزالتها لاحقاً.</div>
+          <div class="small muted mt8">يدعم PDF والصور. تُضغط الصور الكبيرة تلقائياً إلى JPG؛ الحد الأقصى للملف الأصلي 25 ميغابايت (و10 ميغابايت لملفات PDF)، وإجمالي الملفات المحفوظة 12 ميغابايت لكل موظف.</div>
           <div id="empIdentityList" class="employee-identity-list mt8"></div>
         </div>
       </form>
@@ -2023,7 +2052,7 @@ function employeeModal(emp){
     const saved=(e.identityDocuments||[]).filter(doc=>!removedIdentityIds.has(doc.id));
     identityList.innerHTML=[
       ...saved.map(doc=>`<div class="employee-identity-row"><span>🪪 ${esc(doc.fileName||'مستند هوية')} <small class="muted">(${((doc.size||0)/1024).toFixed(0)} ك.ب)</small></span><div class="row-actions"><button type="button" class="btn btn-sm" data-emp-identity-download="${esc(doc.id)}">تنزيل</button><button type="button" class="btn btn-sm btn-red" data-emp-identity-remove="${esc(doc.id)}">إزالة</button></div></div>`),
-      ...selectedIdentityFiles.map((file,index)=>`<div class="employee-identity-row"><span>📄 ${esc(file.name)} <small class="muted">(${(file.size/1024).toFixed(0)} ك.ب) — سيُحفظ عند الضغط على حفظ</small></span><button type="button" class="btn btn-sm btn-red" data-emp-identity-pending-remove="${index}">إلغاء الإضافة</button></div>`),
+      ...selectedIdentityFiles.map((file,index)=>`<div class="employee-identity-row"><span>📄 ${esc(file.name)} <small class="muted">(${(file.size/1024).toFixed(0)} ك.ب)${file.originalSize?` — ضُغطت من ${(file.originalSize/1024).toFixed(0)} ك.ب`:''} — سيُحفظ عند الضغط على حفظ</small></span><button type="button" class="btn btn-sm btn-red" data-emp-identity-pending-remove="${index}">إلغاء الإضافة</button></div>`),
     ].join('')||'<span class="small muted">لا توجد مستندات مرفقة.</span>';
     $$('[data-emp-identity-download]',identityList).forEach(button=>button.onclick=()=>{
       const doc=saved.find(item=>item.id===button.dataset.empIdentityDownload);if(!doc?.fileData)return toast('ملف الهوية غير متاح','err');
@@ -2032,20 +2061,27 @@ function employeeModal(emp){
     $$('[data-emp-identity-remove]',identityList).forEach(button=>button.onclick=()=>{removedIdentityIds.add(button.dataset.empIdentityRemove);paintIdentityFiles();});
     $$('[data-emp-identity-pending-remove]',identityList).forEach(button=>button.onclick=()=>{selectedIdentityFiles.splice(Number(button.dataset.empIdentityPendingRemove),1);paintIdentityFiles();});
   };
-  if(identityInput)identityInput.onchange=()=>{
+  if(identityInput)identityInput.onchange=async()=>{
     const allowed=/\.(pdf|png|jpe?g|webp)$/i;
     const incoming=[...identityInput.files];
     const invalid=incoming.filter(file=>!allowed.test(file.name));
     if(invalid.length)toast('نوع غير مدعوم: استخدم PDF أو PNG أو JPG أو WEBP','err');
     const valid=incoming.filter(file=>allowed.test(file.name));
+    const tooLarge=valid.filter(file=>file.size>(employeeIdentityIsImage(file)?25:10)*1024*1024);
+    if(tooLarge.length)toast('الحد الأقصى للملف الأصلي: 25 ميغابايت للصورة و10 ميغابايت لملف PDF','err');
+    const withinSourceLimit=valid.filter(file=>file.size<=(employeeIdentityIsImage(file)?25:10)*1024*1024);
+    const prepared=[];
+    try{
+      for(const file of withinSourceLimit)prepared.push(await compressEmployeeIdentityImage(file));
+    }catch(error){
+      toast(error.message||'تعذّر تجهيز أحد الملفات','err');identityInput.value='';return;
+    }
     const existingBytes=(e.identityDocuments||[]).filter(doc=>!removedIdentityIds.has(doc.id)).reduce((sum,doc)=>sum+(Number(doc.size)||0),0);
     const selectedBytes=selectedIdentityFiles.reduce((sum,file)=>sum+file.size,0);
-    const tooLarge=valid.some(file=>file.size>5*1024*1024);
-    if(tooLarge)toast('الحد الأقصى لحجم كل مستند هو 5 ميغابايت','err');
-    const acceptable=valid.filter(file=>file.size<=5*1024*1024);
-    if(existingBytes+selectedBytes+acceptable.reduce((sum,file)=>sum+file.size,0)>12*1024*1024){
-      toast('تجاوزت الملفات حد 12 ميغابايت لكل موظف؛ أزل بعض الملفات أو اختر ملفات أصغر','err');
-    }else selectedIdentityFiles.push(...acceptable);
+    const incomingBytes=prepared.reduce((sum,file)=>sum+file.size,0);
+    if(existingBytes+selectedBytes+incomingBytes>12*1024*1024){
+      toast('بعد ضغط الصور، ما زال إجمالي الملفات يتجاوز 12 ميغابايت لكل موظف. أزل بعض الملفات أو اختر ملفات أصغر.','err');
+    }else selectedIdentityFiles.push(...prepared);
     identityInput.value='';paintIdentityFiles();
   };
   paintIdentityFiles();
