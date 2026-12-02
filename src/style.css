@@ -849,6 +849,10 @@ table.tbl td{padding:8px 11px}
 .current-template-name{font-weight:700;font-size:13px;color:#223752}
 .current-template .small{grid-column:1/-1;font-size:11px;line-height:1.55}
 .current-template .badge{grid-column:2;grid-row:1;font-size:10px}
+.template-content-launch{grid-column:1/-1;justify-self:start;margin-top:4px}
+.template-token-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;background:#f7f9fc;border:1px solid #e6ebf2;border-radius:8px}
+.template-token-tools label{font-size:12px;font-weight:700;color:#30415b}
+.template-token-tools select{min-width:210px;flex:1;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:inherit}
 .panel-h h3{font-size:14px}
 .panel-sticky{top:88px;max-height:calc(100vh - 105px)}
 .workbench{grid-template-columns:minmax(400px,470px) minmax(0,1fr);gap:16px}
