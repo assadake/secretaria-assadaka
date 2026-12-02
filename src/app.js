@@ -769,6 +769,7 @@ function viewComposer(){
         <div class="current-template-name">${esc(tpl.icon)} ${esc(tpl.name)}</div>
         <div class="small muted">${esc(tpl.desc)}</div>
         <span class="badge ${CATS.find(c=>c.id===tpl.cat).color}">${esc(CATS.find(c=>c.id===tpl.cat).name)}</span>
+        ${!tpl.isCustom?`<button type="button" class="btn btn-sm template-content-launch" data-template-content-edit="${esc(tpl.id)}">${templateContentOverride(tpl.id)?'✏️ تعديل النص المخصص':'✏️ تعديل النص الافتراضي'}</button>`:''}
       </div>
 
       <div class="hr"></div>
@@ -1456,37 +1457,55 @@ function templateEditorModal(templateId){
 }
 function templateContentEditorModal(templateId){
   const tpl=TPL_BY_ID[templateId]; if(!tpl || tpl.isCustom) return;
-  const old=templateContentOverride(templateId)||{templateId,headText:'',subjectText:'',toText:'',bodyText:'',closingText:''};
-  const fields=tpl.fields||[];
+  const stored=templateContentOverride(templateId);
+  const old=stored||{templateId,headText:'',subjectText:'',toText:'',bodyText:'',closingText:''};
+  const returnRoute=currentRoute==='new'?'new':'settings';
   const tokens=[...new Map([
-    ...fields.map(f=>[f.k,f.label||f.k]),
+    ...(tpl.fields||[]).map(field=>[field.k,field.label||field.k]),
     ['company','اسم الشركة'],['companyShort','اسم الشركة المختصر'],['date','تاريخ الخطاب'],
-    ['employeeName','اسم الموظف'],['position','الوظيفة'],['department','القسم'],['nationalId','الرقم الوطني'],['hireDate','تاريخ الالتحاق']
+    ['employeeName','اسم الموظف'],['position','الوظيفة'],['department','القسم'],['nationalId','الرقم الوطني'],['hireDate','تاريخ الالتحاق'],
   ]).entries()];
   const bg=$('#modalBg');
-  bg.innerHTML=`<div class="modal" style="max-width:860px">
-    <div class="modal-h"><h3>تحرير محتوى: ${esc(tpl.name)}</h3><div class="spacer"></div><button class="btn btn-sm" data-close>✕</button></div>
+  bg.innerHTML=`<div class="modal" style="max-width:820px">
+    <div class="modal-h"><h3>✏️ تعديل النص الافتراضي — ${esc(tpl.name)}</h3><div class="spacer"></div><button class="btn btn-sm" data-close>✕</button></div>
     <div class="modal-b" style="max-height:72vh;overflow:auto">
-      <div class="alert info">كل خانة فارغة تحتفظ بالنص الأصلي. لإعادة أي جزء إلى الأصل، امسح نصه واحفظ. الرموز المتاحة تُدرج القيم المسجلة في النموذج.</div>
-      <div class="tokens">${tokens.map(([k,label])=>`<code>{{${esc(k)}}}</code> ${esc(label)}`).join('　')}</div>
+      <div class="alert info">اكتب فقط الأجزاء التي تريد تخصيصها؛ الخانات الفارغة تستخدم نص النموذج الأصلي. لإدراج معلومة تتغير مع كل خطاب، اختر متغيراً من القائمة ثم أدرجه في خانة النص.</div>
+      <div class="template-token-tools no-print"><label for="templateTokenSelect">متغير متاح</label><select id="templateTokenSelect"><option value="">— اختر متغيراً —</option>${tokens.map(([key,label])=>`<option value="${esc(key)}">${esc(label)} — {{${esc(key)}}}</option>`).join('')}</select><button type="button" class="btn btn-sm" data-template-token-insert>إدراج في خانة النص المحددة</button></div>
       <form id="builtinContentForm" class="grid2 mt14">
-        ${tpl.head?`<div class="field span2"><label>النص التمهيدي / الجهة (كل سطر يظهر كسطر مستقل)</label><textarea name="headText" rows="3">${esc(old.headText||'')}</textarea></div>`:''}
-        <div class="field span2"><label>الموضوع</label><textarea name="subjectText" rows="2">${esc(old.subjectText||'')}</textarea></div>
-        ${!tpl.noTo?`<div class="field span2"><label>سطر الجهة المستلمة</label><textarea name="toText" rows="2">${esc(old.toText||'')}</textarea></div>`:''}
-        <div class="field span2"><label>نص الخطاب — اترك سطراً فارغاً بين الفقرات</label><textarea name="bodyText" rows="10" placeholder="اكتب النص البديل هنا. مثال: نفيدكم بأن {{employeeName}} يعمل بوظيفة {{position}} لدى {{company}}.">${esc(old.bodyText||'')}</textarea></div>
-        <div class="field span2"><label>عبارة الختام</label><textarea name="closingText" rows="2">${esc(old.closingText||'')}</textarea></div>
+        ${tpl.head?`<div class="field span2"><label>النص التمهيدي / الجهة <span class="small muted">(فارغ = الأصلي)</span></label><textarea name="headText" rows="2" placeholder="اتركه فارغاً للإبقاء على النص الأصلي">${esc(old.headText||'')}</textarea></div>`:''}
+        <div class="field span2"><label>موضوع الخطاب <span class="small muted">(فارغ = الأصلي)</span></label><textarea name="subjectText" rows="2" placeholder="اتركه فارغاً للإبقاء على الموضوع الأصلي">${esc(old.subjectText||'')}</textarea></div>
+        ${!tpl.noTo?`<div class="field span2"><label>الجهة المستلمة <span class="small muted">(فارغ = الأصلي)</span></label><textarea name="toText" rows="2" placeholder="اتركه فارغاً للإبقاء على الجهة الأصلية">${esc(old.toText||'')}</textarea></div>`:''}
+        <div class="field span2"><label>نص الخطاب <span class="small muted">(اترك سطراً فارغاً بين الفقرات؛ فارغ = الأصلي)</span></label><textarea name="bodyText" rows="8" placeholder="اكتب النص المخصص هنا، أو اتركه فارغاً لاستخدام النص الأصلي">${esc(old.bodyText||'')}</textarea></div>
+        <div class="field span2"><label>عبارة الختام <span class="small muted">(فارغ = الأصلي)</span></label><textarea name="closingText" rows="2" placeholder="اتركه فارغاً للإبقاء على الختام الأصلي">${esc(old.closingText||'')}</textarea></div>
       </form>
     </div>
-    <div class="modal-f"><button class="btn btn-primary" data-template-content-save>حفظ المحتوى</button><button class="btn" data-close>إلغاء</button></div>
+    <div class="modal-f"><button class="btn btn-primary" data-template-content-save>💾 حفظ النص</button><button class="btn" data-template-content-reset ${stored?'':'disabled'}>↺ استعادة النص الأصلي</button><button class="btn" data-close>إلغاء</button></div>
   </div>`;
-  bg.classList.add('open'); $$('[data-close]',bg).forEach(b=>b.onclick=()=>bg.classList.remove('open'));
+  bg.classList.add('open');$$('[data-close]',bg).forEach(button=>button.onclick=()=>bg.classList.remove('open'));
+  const contentForm=$('#builtinContentForm',bg);
+  let activeTextarea=$('textarea[name="bodyText"]',contentForm);
+  $$('textarea',contentForm).forEach(textarea=>textarea.onfocus=()=>{activeTextarea=textarea;});
+  const tokenSelect=$('#templateTokenSelect',bg),tokenInsert=$('[data-template-token-insert]',bg);
+  tokenInsert.onclick=()=>{
+    const key=tokenSelect.value;if(!key){toast('اختر متغيراً أولاً','err');return;}
+    const target=activeTextarea||$('textarea',contentForm);if(!target)return;
+    const token=`{{${key}}}`,start=target.selectionStart??target.value.length,end=target.selectionEnd??start;
+    target.setRangeText(token,start,end,'end');target.focus();target.dispatchEvent(new Event('input',{bubbles:true}));
+  };
   $('[data-template-content-save]',bg).onclick=async()=>{
-    const data=Object.fromEntries(new FormData($('#builtinContentForm',bg)).entries());
+    const data=Object.fromEntries(new FormData(contentForm).entries());
     const item={templateId,headText:(data.headText||'').trim(),subjectText:(data.subjectText||'').trim(),toText:(data.toText||'').trim(),bodyText:(data.bodyText||'').trim(),closingText:(data.closingText||'').trim()};
-    let list=(DB.settings.templateContentOverrides||[]).filter(x=>x.templateId!==templateId);
-    if(item.headText||item.subjectText||item.toText||item.bodyText||item.closingText) list.push(item);
+    const list=(DB.settings.templateContentOverrides||[]).filter(entry=>entry.templateId!==templateId);
+    if(item.headText||item.subjectText||item.toText||item.bodyText||item.closingText)list.push(item);
     await persistSettings({templateContentOverrides:list});
-    bg.classList.remove('open'); render('settings'); toast('تم حفظ محتوى النموذج');
+    bg.classList.remove('open');render(returnRoute);toast(returnRoute==='new'?'تم حفظ النص، وتحديث المعاينة':'تم حفظ محتوى النموذج');
+  };
+  $('[data-template-content-reset]',bg).onclick=async()=>{
+    if(!stored)return;
+    if(!confirm(`استعادة النص الأصلي لنموذج «${tpl.name}»؟ سيتم حذف جميع تخصيصات محتواه.`))return;
+    const list=(DB.settings.templateContentOverrides||[]).filter(entry=>entry.templateId!==templateId);
+    await persistSettings({templateContentOverrides:list});
+    bg.classList.remove('open');render(returnRoute);toast('تمت استعادة النص الأصلي للنموذج');
   };
 }
 function textRuleEditorModal(ruleId){
@@ -1618,6 +1637,11 @@ function bindComposer(){
     composerState = { tplId: el.dataset.tpl, values:{...v, date: v.date||todayISO()}, editingId:null, ref:null };
     render('new');
   });
+  const editDefaultContent=$('[data-template-content-edit]');
+  if(editDefaultContent)editDefaultContent.onclick=()=>{
+    composerState.values=currentValues();
+    templateContentEditorModal(composerState.tplId);
+  };
   $$('[data-po-add]').forEach(btn=>btn.onclick=()=>{
     const v=currentValues(); v.items=[...(v.items||[]),{code:'',description:'',quantity:'',unitPrice:''}]; composerState.values=v; render('new');
   });
