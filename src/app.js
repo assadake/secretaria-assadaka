@@ -428,7 +428,9 @@ function renderSheetHTML(tpl, v, opts={}){
     : (tpl.body ? tpl.body(v,{company:co}) : '');
   const closingSource=contentOverride?.closingText
     ? customInterpolate(contentOverride.closingText,v,{company:co},tpl.fields||[])
-    : (tpl.closing ? tpl.closing(v,{company:co}) : 'وتفضلوا بقبول فائق الاحترام والتقدير');
+    : (tpl.id==='free' && Object.prototype.hasOwnProperty.call(v,'closing')
+      ? String(v.closing||'')
+      : (tpl.closing ? tpl.closing(v,{company:co}) : 'وتفضلوا بقبول فائق الاحترام والتقدير'));
   const toHTML=applyFixedTextRules(toSource,tpl.id,true);
   const subj=applyFixedTextRules(subjSource,tpl.id);
   const bodyHTML=applyFixedTextRules(bodySource,tpl.id,true);
@@ -437,9 +439,15 @@ function renderSheetHTML(tpl, v, opts={}){
 
   const sign = tpl.customSign
     ? tpl.customSign(v, {company:co})
-    : (tpl.id==='memo')
-      ? `<div class="l-sign"><div class="blk"><div class="t">${esc(co.signTitle||'')}</div><div class="space"></div><div class="nm">${esc(co.signName||'الاسم / التوقيع')}</div></div></div>`
-      : `<div class="l-sign"><div class="blk"><div class="t">${esc(co.signTitle||'الإدارة العامة')}</div><div class="space"></div><div class="nm">${esc(co.signName||'الاسم / التوقيع والختم')}</div></div>${st.showStamp?`<div class="stamp">الختم الرسمي</div>`:''}</div>`;
+    : (tpl.id==='free')
+      ? (()=>{
+          const title=Object.prototype.hasOwnProperty.call(v,'signTitle')?String(v.signTitle||''):(co.signTitle||'الإدارة العامة');
+          const name=Object.prototype.hasOwnProperty.call(v,'signName')?String(v.signName||''):(co.signName||'المفوض العام للشركة');
+          return title||name?`<div class="l-sign"><div class="blk">${title?`<div class="t">${esc(title)}</div>`:''}<div class="space"></div>${name?`<div class="nm">${esc(name)}</div>`:''}</div>${st.showStamp?`<div class="stamp">الختم الرسمي</div>`:''}</div>`:'';
+        })()
+      : (tpl.id==='memo')
+        ? `<div class="l-sign"><div class="blk"><div class="t">${esc(co.signTitle||'')}</div><div class="space"></div><div class="nm">${esc(co.signName||'الاسم / التوقيع')}</div></div></div>`
+        : `<div class="l-sign"><div class="blk"><div class="t">${esc(co.signTitle||'الإدارة العامة')}</div><div class="space"></div><div class="nm">${esc(co.signName||'الاسم / التوقيع والختم')}</div></div>${st.showStamp?`<div class="stamp">الختم الرسمي</div>`:''}</div>`;
 
   const useDualGroup = !!(tpl.dualLogo || lay === 'group');
   const showWM = (std.useWatermark !== false) && st.showWatermark !== false && a.watermark && !fullpage;
@@ -452,7 +460,7 @@ function renderSheetHTML(tpl, v, opts={}){
         ${toHTML}
         ${subj? `<div class="l-subject">${english?'Subject:':'الموضوع:'} ${esc(subj)}</div>`:''}
         <div class="l-body">${bodyHTML}</div>
-        ${(tpl.id==='memo' || tpl.id==='handover_vehicle')? '' : `<p class="mt14">${esc(closing)}</p>`}
+        ${(tpl.id==='memo' || tpl.id==='handover_vehicle' || !closing)? '' : `<p class="mt14">${esc(closing)}</p>`}
         ${attach}
         ${sign}
       </div>`;
@@ -536,8 +544,18 @@ let currentRoute = 'dash';
 let creditOpenId = '';      // ملف الاعتماد المفتوح حالياً (إن وُجد)
 let composerState = { tplId:null, values:{}, editingId:null, ref:null };
 
+function freeLetterValues(values={}, company=activeCompany()){
+  const next={...values};
+  if(!Object.prototype.hasOwnProperty.call(next,'closing'))next.closing='وتفضلوا بقبول فائق الاحترام والتقدير';
+  if(!Object.prototype.hasOwnProperty.call(next,'signTitle'))next.signTitle=company.signTitle||'الإدارة العامة';
+  if(!Object.prototype.hasOwnProperty.call(next,'signName'))next.signName=company.signName||'المفوض العام للشركة';
+  return next;
+}
 function freshComposer(tplId){
-  composerState = { tplId: tplId || composerState.tplId || 'att_work', values:{date:todayISO()}, editingId:null, ref:null };
+  const id=tplId || composerState.tplId || 'att_work';
+  const values={date:todayISO()};
+  if(id==='free')Object.assign(values,freeLetterValues({},activeCompany()));
+  composerState = { tplId:id, values, editingId:null, ref:null };
 }
 function go(route, params){
   const [name, arg] = String(route).split('/');
@@ -710,7 +728,9 @@ function viewDash(){
    ============================================================ */
 function openComposer(tplId, record){
   if(record){
-    composerState = { tplId:record.tplId, values:{...record.values,_archiveSupplier:record.values?._archiveSupplier||record.supplierName||''}, editingId:record.id, ref:record.ref };
+    let values={...record.values,_archiveSupplier:record.values?._archiveSupplier||record.supplierName||''};
+    if(record.tplId==='free')values=freeLetterValues(values);
+    composerState = { tplId:record.tplId, values, editingId:record.id, ref:record.ref };
   }else{
     freshComposer(tplId);
   }
@@ -1634,7 +1654,12 @@ function bindComposer(){
   if(API_ON && !composerState.editingId) refreshPreviewRef();
   $$('[data-tpl]').forEach(el=>el.onclick = ()=>{
     const v = currentValues();
-    composerState = { tplId: el.dataset.tpl, values:{...v, date: v.date||todayISO()}, editingId:null, ref:null };
+    const values={...v,date:v.date||todayISO()};
+    if(el.dataset.tpl==='free'){
+      delete values.closing;delete values.signTitle;delete values.signName;
+      Object.assign(values,freeLetterValues(values));
+    }
+    composerState = { tplId:el.dataset.tpl, values, editingId:null, ref:null };
     render('new');
   });
   const editDefaultContent=$('[data-template-content-edit]');
