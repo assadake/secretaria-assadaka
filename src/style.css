@@ -863,6 +863,9 @@ table.tbl td{padding:8px 11px}
 .rich-editor-toolbar button:hover{background:#eaf0f8;border-color:#aebed2}
 .rich-editor-toolbar button small{display:block;font-size:9px;line-height:1.1}
 .rich-editor-toolbar select{min-width:62px}
+.rich-editor-toolbar select[data-rich-font]{min-width:140px}
+.rich-color-picker{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:3px 7px;border:1px solid #d4dce7;border-radius:6px;background:#fff;color:#273a55;font-size:13px;font-weight:700;cursor:pointer}
+.rich-color-picker input{width:24px;height:24px;padding:0;border:0;background:transparent;cursor:pointer}
 .rich-toolbar-sep{height:23px;border-right:1px solid #ccd5e1;margin:0 3px}
 .rich-editor-surface{min-height:260px;padding:12px 14px;border:1px solid #d8dfe8;border-radius:0 0 8px 8px;background:#fff;direction:rtl;text-align:right;line-height:1.8;outline:none;overflow-wrap:anywhere}
 .rich-editor-surface:focus{border-color:#5577a4;box-shadow:0 0 0 3px rgba(41,79,126,.09)}

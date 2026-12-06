@@ -853,11 +853,19 @@ function sanitizeRichTextHTML(value){
     if(!allowed.has(tag))return children;
     if(tag==='BR')return '<br>';
     const styles=[];
-    const align=(node.style?.textAlign||'').toLowerCase();
+    const align=(node.style?.textAlign||node.getAttribute('align')||'').toLowerCase();
     if(['left','right','center','justify'].includes(align))styles.push(`text-align:${align}`);
     let fontSize=(node.style?.fontSize||'').trim();
     if(tag==='FONT'&&!fontSize&&sizeMap[node.getAttribute('size')])fontSize=sizeMap[node.getAttribute('size')];
     if(/^(?:[8-9]|[1-6][0-9]|7[0-2])(?:px|pt)$/.test(fontSize))styles.push(`font-size:${fontSize}`);
+    const fontMap={'cairo':'Cairo, sans-serif','arial':'Arial, sans-serif','tahoma':'Tahoma, sans-serif','times new roman':'Times New Roman, serif','traditional arabic':'Traditional Arabic, serif'};
+    const rawFont=(node.style?.fontFamily||node.getAttribute('face')||'').replace(/[\"']/g,'').split(',')[0].trim().toLowerCase();
+    if(fontMap[rawFont])styles.push(`font-family:${fontMap[rawFont]}`);
+    const rawColor=(node.style?.color||node.getAttribute('color')||'').trim().toLowerCase();
+    const hexColor=rawColor.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+    const rgbColor=rawColor.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/);
+    if(hexColor)styles.push(`color:${rawColor}`);
+    else if(rgbColor&&rgbColor.slice(1).every(value=>Number(value)<=255))styles.push(`color:#${rgbColor.slice(1).map(value=>Number(value).toString(16).padStart(2,'0')).join('')}`);
     const style=styles.length?` style="${styles.join(';')}"`:'';
     return `<${tag.toLowerCase()}${style}>${children}</${tag.toLowerCase()}>`;
   };
@@ -889,10 +897,12 @@ function fieldHTML(f, val){
   if(f.type==='richtext'){
     return `<div class="field span2 rich-text-field"><label>${esc(f.label)}${req}</label>
       <div class="rich-editor-toolbar no-print" role="toolbar" aria-label="تنسيق نص الخطاب">
+        <select data-rich-font aria-label="نوع الخط" title="نوع الخط"><option value="">نوع الخط</option><option value="Cairo">Cairo</option><option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Times New Roman">Times New Roman</option><option value="Traditional Arabic">Traditional Arabic</option></select>
         <select data-rich-size aria-label="حجم الخط" title="حجم الخط"><option value="2">10</option><option value="3" selected>12</option><option value="4">14</option><option value="5">18</option><option value="6">24</option><option value="7">36</option></select>
+        <label class="rich-color-picker" title="لون النص">A<input type="color" data-rich-color value="#1f2937" aria-label="لون النص"></label>
         <button type="button" data-rich-command="bold" title="عريض"><b>ع</b></button><button type="button" data-rich-command="italic" title="مائل"><i>م</i></button><button type="button" data-rich-command="underline" title="تحته خط"><u>س</u></button><button type="button" data-rich-command="strikeThrough" title="يتوسطه خط"><s>ش</s></button>
         <span class="rich-toolbar-sep"></span>
-        <button type="button" data-rich-command="justifyRight" title="محاذاة لليمين">☰<small>يمين</small></button><button type="button" data-rich-command="justifyCenter" title="توسيط">☰<small>وسط</small></button><button type="button" data-rich-command="justifyLeft" title="محاذاة لليسار">☰<small>يسار</small></button>
+        <button type="button" data-rich-command="justifyRight" title="محاذاة لليمين">☰<small>يمين</small></button><button type="button" data-rich-command="justifyCenter" title="توسيط">☰<small>وسط</small></button><button type="button" data-rich-command="justifyLeft" title="محاذاة لليسار">☰<small>يسار</small></button><button type="button" data-rich-command="justifyFull" title="ضبط النص من الجانبين">▤<small>ضبط</small></button>
         <span class="rich-toolbar-sep"></span>
         <button type="button" data-rich-command="indent" title="زيادة الإزاحة">⇥</button><button type="button" data-rich-command="outdent" title="تقليل الإزاحة">⇤</button>
         <button type="button" data-rich-command="insertUnorderedList" title="قائمة نقطية">• قائمة</button><button type="button" data-rich-command="insertOrderedList" title="قائمة مرقمة">1. قائمة</button>
@@ -1747,6 +1757,17 @@ function bindComposer(){
         restoreRange();
         const level=String(sizeSelect.value||'3');
         document.execCommand('fontSize',false,level);
+        editor.dispatchEvent(new Event('input',{bubbles:true}));captureRange();
+      });
+      const fontSelect=$('[data-rich-font]',toolbar);
+      if(fontSelect)fontSelect.addEventListener('change',()=>{
+        if(!fontSelect.value)return;
+        restoreRange();document.execCommand('fontName',false,fontSelect.value);
+        editor.dispatchEvent(new Event('input',{bubbles:true}));captureRange();
+      });
+      const colorSelect=$('[data-rich-color]',toolbar);
+      if(colorSelect)colorSelect.addEventListener('change',()=>{
+        restoreRange();document.execCommand('foreColor',false,colorSelect.value);
         editor.dispatchEvent(new Event('input',{bubbles:true}));captureRange();
       });
     }
