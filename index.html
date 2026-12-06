@@ -875,6 +875,9 @@ table.tbl td{padding:8px 11px}
 .rich-editor-toolbar button:hover{background:#eaf0f8;border-color:#aebed2}
 .rich-editor-toolbar button small{display:block;font-size:9px;line-height:1.1}
 .rich-editor-toolbar select{min-width:62px}
+.rich-editor-toolbar select[data-rich-font]{min-width:140px}
+.rich-color-picker{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:3px 7px;border:1px solid #d4dce7;border-radius:6px;background:#fff;color:#273a55;font-size:13px;font-weight:700;cursor:pointer}
+.rich-color-picker input{width:24px;height:24px;padding:0;border:0;background:transparent;cursor:pointer}
 .rich-toolbar-sep{height:23px;border-right:1px solid #ccd5e1;margin:0 3px}
 .rich-editor-surface{min-height:260px;padding:12px 14px;border:1px solid #d8dfe8;border-radius:0 0 8px 8px;background:#fff;direction:rtl;text-align:right;line-height:1.8;outline:none;overflow-wrap:anywhere}
 .rich-editor-surface:focus{border-color:#5577a4;box-shadow:0 0 0 3px rgba(41,79,126,.09)}
@@ -4973,6 +4976,7 @@ function viewComposer(){
       <div class="actions">
         <button class="btn btn-primary" data-act="archive">💾 أرشفة الخطاب</button>
         <button class="btn btn-gold" data-act="pdf">🖨️ طباعة / PDF</button>
+        <button class="btn btn-sm" data-act="word">📝 تصدير Word</button>
         ${tpl.id==='supplier_order'?'<button class="btn btn-gold" data-act="archive-download">💾 حفظ وأرشفة + تحميل PDF</button><button class="btn btn-sm" data-act="blank-model">⬇ تحميل نموذج فارغ PDF</button>':''}
       </div>
       <div class="actions" style="border-top:none;margin-top:8px;padding-top:0">
@@ -5012,11 +5016,19 @@ function sanitizeRichTextHTML(value){
     if(!allowed.has(tag))return children;
     if(tag==='BR')return '<br>';
     const styles=[];
-    const align=(node.style?.textAlign||'').toLowerCase();
+    const align=(node.style?.textAlign||node.getAttribute('align')||'').toLowerCase();
     if(['left','right','center','justify'].includes(align))styles.push(`text-align:${align}`);
     let fontSize=(node.style?.fontSize||'').trim();
     if(tag==='FONT'&&!fontSize&&sizeMap[node.getAttribute('size')])fontSize=sizeMap[node.getAttribute('size')];
     if(/^(?:[8-9]|[1-6][0-9]|7[0-2])(?:px|pt)$/.test(fontSize))styles.push(`font-size:${fontSize}`);
+    const fontMap={'cairo':'Cairo, sans-serif','arial':'Arial, sans-serif','tahoma':'Tahoma, sans-serif','times new roman':'Times New Roman, serif','traditional arabic':'Traditional Arabic, serif'};
+    const rawFont=(node.style?.fontFamily||node.getAttribute('face')||'').replace(/[\"']/g,'').split(',')[0].trim().toLowerCase();
+    if(fontMap[rawFont])styles.push(`font-family:${fontMap[rawFont]}`);
+    const rawColor=(node.style?.color||node.getAttribute('color')||'').trim().toLowerCase();
+    const hexColor=rawColor.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+    const rgbColor=rawColor.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/);
+    if(hexColor)styles.push(`color:${rawColor}`);
+    else if(rgbColor&&rgbColor.slice(1).every(value=>Number(value)<=255))styles.push(`color:#${rgbColor.slice(1).map(value=>Number(value).toString(16).padStart(2,'0')).join('')}`);
     const style=styles.length?` style="${styles.join(';')}"`:'';
     return `<${tag.toLowerCase()}${style}>${children}</${tag.toLowerCase()}>`;
   };
@@ -5048,10 +5060,12 @@ function fieldHTML(f, val){
   if(f.type==='richtext'){
     return `<div class="field span2 rich-text-field"><label>${esc(f.label)}${req}</label>
       <div class="rich-editor-toolbar no-print" role="toolbar" aria-label="تنسيق نص الخطاب">
+        <select data-rich-font aria-label="نوع الخط" title="نوع الخط"><option value="">نوع الخط</option><option value="Cairo">Cairo</option><option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Times New Roman">Times New Roman</option><option value="Traditional Arabic">Traditional Arabic</option></select>
         <select data-rich-size aria-label="حجم الخط" title="حجم الخط"><option value="2">10</option><option value="3" selected>12</option><option value="4">14</option><option value="5">18</option><option value="6">24</option><option value="7">36</option></select>
+        <label class="rich-color-picker" title="لون النص">A<input type="color" data-rich-color value="#1f2937" aria-label="لون النص"></label>
         <button type="button" data-rich-command="bold" title="عريض"><b>ع</b></button><button type="button" data-rich-command="italic" title="مائل"><i>م</i></button><button type="button" data-rich-command="underline" title="تحته خط"><u>س</u></button><button type="button" data-rich-command="strikeThrough" title="يتوسطه خط"><s>ش</s></button>
         <span class="rich-toolbar-sep"></span>
-        <button type="button" data-rich-command="justifyRight" title="محاذاة لليمين">☰<small>يمين</small></button><button type="button" data-rich-command="justifyCenter" title="توسيط">☰<small>وسط</small></button><button type="button" data-rich-command="justifyLeft" title="محاذاة لليسار">☰<small>يسار</small></button>
+        <button type="button" data-rich-command="justifyRight" title="محاذاة لليمين">☰<small>يمين</small></button><button type="button" data-rich-command="justifyCenter" title="توسيط">☰<small>وسط</small></button><button type="button" data-rich-command="justifyLeft" title="محاذاة لليسار">☰<small>يسار</small></button><button type="button" data-rich-command="justifyFull" title="ضبط النص من الجانبين">▤<small>ضبط</small></button>
         <span class="rich-toolbar-sep"></span>
         <button type="button" data-rich-command="indent" title="زيادة الإزاحة">⇥</button><button type="button" data-rich-command="outdent" title="تقليل الإزاحة">⇤</button>
         <button type="button" data-rich-command="insertUnorderedList" title="قائمة نقطية">• قائمة</button><button type="button" data-rich-command="insertOrderedList" title="قائمة مرقمة">1. قائمة</button>
@@ -5219,6 +5233,7 @@ function viewArchive(){
             <button class="btn btn-sm btn-icon" data-open="${l.id}" title="عرض">👁</button>
             <button class="btn btn-sm btn-icon" data-edit="${l.id}" title="تعديل">✏️</button>
             <button class="btn btn-sm btn-icon" data-print="${l.id}" title="طباعة">🖨</button>
+            <button class="btn btn-sm btn-icon" data-word="${l.id}" title="تصدير Word">W</button>
             <button class="btn btn-sm btn-icon" data-del="${l.id}" title="حذف">🗑</button>
           </div></td>
         </tr>`).join('')}
@@ -5384,7 +5399,7 @@ function viewSupplierArchive(showArchiveTabs=true,showModes=true){
         </details>`;
       }).join(''):'<div class="empty"><span class="big">📁</span>لا توجد ملفات مطابقة للفلاتر. أنشئ ملفاً باسم العملية أو التوريد، ثم أضف وثائقه تدريجياً.</div>') : supplierArchiveMode==='tracking' ? renderSupplierTrackingList(trackingDossiers) : (issued.length?`
         <div class="table-wrap"><table class="tbl"><thead><tr><th>المورد</th><th>رقم الخطاب</th><th>النموذج</th><th>الموضوع</th><th>الشركة</th><th>تاريخ الإنشاء</th><th>إجراءات</th></tr></thead><tbody>
-        ${issued.map(l=>`<tr><td>${esc(l.supplierName||l.values?._archiveSupplier||l.values?.supplierName)}</td><td class="ref">${esc(l.ref)}</td><td>${esc(l.tplName||'')}</td><td>${esc(l.subject||'—')}</td><td>${esc(l.companyShort||'')}</td><td>${fdate(toISO(l.createdAt),'short')}</td><td><div class="row-actions"><button class="btn btn-sm btn-icon" data-open="${esc(l.id)}" title="عرض">👁</button><button class="btn btn-sm btn-icon" data-edit="${esc(l.id)}" title="تعديل">✏️</button><button class="btn btn-sm btn-icon" data-print="${esc(l.id)}" title="طباعة">🖨</button></div></td></tr>`).join('')}
+        ${issued.map(l=>`<tr><td>${esc(l.supplierName||l.values?._archiveSupplier||l.values?.supplierName)}</td><td class="ref">${esc(l.ref)}</td><td>${esc(l.tplName||'')}</td><td>${esc(l.subject||'—')}</td><td>${esc(l.companyShort||'')}</td><td>${fdate(toISO(l.createdAt),'short')}</td><td><div class="row-actions"><button class="btn btn-sm btn-icon" data-open="${esc(l.id)}" title="عرض">👁</button><button class="btn btn-sm btn-icon" data-edit="${esc(l.id)}" title="تعديل">✏️</button><button class="btn btn-sm btn-icon" data-print="${esc(l.id)}" title="طباعة">🖨</button><button class="btn btn-sm btn-icon" data-word="${esc(l.id)}" title="تصدير Word">W</button></div></td></tr>`).join('')}
         </tbody></table></div>`:'<div class="empty"><span class="big">📤</span>لا توجد خطابات مرتبطة بالمورد حسب الفلاتر الحالية.</div>')}
     </div>`;
 }
@@ -5908,6 +5923,17 @@ function bindComposer(){
         document.execCommand('fontSize',false,level);
         editor.dispatchEvent(new Event('input',{bubbles:true}));captureRange();
       });
+      const fontSelect=$('[data-rich-font]',toolbar);
+      if(fontSelect)fontSelect.addEventListener('change',()=>{
+        if(!fontSelect.value)return;
+        restoreRange();document.execCommand('fontName',false,fontSelect.value);
+        editor.dispatchEvent(new Event('input',{bubbles:true}));captureRange();
+      });
+      const colorSelect=$('[data-rich-color]',toolbar);
+      if(colorSelect)colorSelect.addEventListener('change',()=>{
+        restoreRange();document.execCommand('foreColor',false,colorSelect.value);
+        editor.dispatchEvent(new Event('input',{bubbles:true}));captureRange();
+      });
     }
   }
   requestAnimationFrame(fitSheet);
@@ -5949,6 +5975,7 @@ function bindComposer(){
     if(act==='blank-model') btn.onclick=printBlankSupplierOrder;
     if(act==='draft') btn.onclick = ()=>saveLetter('draft');
     if(act==='pdf') btn.onclick = doPrintCurrent;
+    if(act==='word') btn.onclick = exportCurrentLetterWord;
     if(act==='reset') btn.onclick = ()=>{
       if(!confirm('تفريغ الحقول والبدء بخطاب جديد؟')) return;
       freshComposer(); render('new'); toast('تم تفريغ الحقول');
@@ -5966,6 +5993,138 @@ function doPrintCurrent(){
   const v = currentValues();
   const ref = composerState.editingId ? composerState.ref : peekRef(tpl.code);
   printHTML(renderSheetHTML(tpl, v, {ref}));
+}
+function xmlEscape(value){
+  const clean=[...String(value??'')].filter(ch=>{const cp=ch.codePointAt(0);return cp===9||cp===10||cp===13||(cp>=32&&!(cp>=0xd800&&cp<=0xdfff));}).join('');
+  return clean.replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+}
+function wordRun(text,format={}){
+  if(!text)return '';
+  const properties=['<w:rtl/>'];
+  if(format.bold)properties.push('<w:b/><w:bCs/>');
+  if(format.italic)properties.push('<w:i/><w:iCs/>');
+  if(format.underline)properties.push('<w:u w:val="single"/>');
+  if(format.strike)properties.push('<w:strike/>');
+  if(format.color)properties.push(`<w:color w:val="${format.color}"/>`);
+  if(format.font)properties.push(`<w:rFonts w:ascii="${xmlEscape(format.font)}" w:hAnsi="${xmlEscape(format.font)}" w:cs="${xmlEscape(format.font)}"/>`);
+  if(format.size)properties.push(`<w:sz w:val="${format.size}"/><w:szCs w:val="${format.size}"/>`);
+  return `<w:r><w:rPr>${properties.join('')}</w:rPr><w:t xml:space="preserve">${xmlEscape(text)}</w:t></w:r>`;
+}
+function docxZip(files){
+  const encoder=new TextEncoder(),records=[],central=[];let offset=0;
+  const table=docxZip.crcTable||(docxZip.crcTable=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);return c>>>0;}));
+  const crc32=data=>{let crc=0xffffffff;for(const byte of data)crc=table[(crc^byte)&0xff]^(crc>>>8);return (crc^0xffffffff)>>>0;};
+  const merge=arrays=>{const size=arrays.reduce((n,a)=>n+a.length,0),out=new Uint8Array(size);let at=0;for(const a of arrays){out.set(a,at);at+=a.length;}return out;};
+  for(const [path,content] of files){
+    const name=encoder.encode(path),data=content instanceof Uint8Array?content:encoder.encode(content),crc=crc32(data);
+    const local=new Uint8Array(30+name.length),ld=new DataView(local.buffer);
+    ld.setUint32(0,0x04034b50,true);ld.setUint16(4,20,true);ld.setUint16(6,0x0800,true);ld.setUint16(8,0,true);ld.setUint16(10,0,true);ld.setUint16(12,0x21,true);
+    ld.setUint32(14,crc,true);ld.setUint32(18,data.length,true);ld.setUint32(22,data.length,true);ld.setUint16(26,name.length,true);ld.setUint16(28,0,true);local.set(name,30);
+    const dir=new Uint8Array(46+name.length),dd=new DataView(dir.buffer);
+    dd.setUint32(0,0x02014b50,true);dd.setUint16(4,20,true);dd.setUint16(6,20,true);dd.setUint16(8,0x0800,true);dd.setUint16(10,0,true);dd.setUint16(12,0,true);dd.setUint16(14,0x21,true);
+    dd.setUint32(16,crc,true);dd.setUint32(20,data.length,true);dd.setUint32(24,data.length,true);dd.setUint16(28,name.length,true);dd.setUint16(30,0,true);dd.setUint16(32,0,true);dd.setUint16(34,0,true);dd.setUint16(36,0,true);dd.setUint32(38,0,true);dd.setUint32(42,offset,true);dir.set(name,46);
+    records.push(local,data);central.push(dir);offset+=local.length+data.length;
+  }
+  const centralBytes=merge(central),end=new Uint8Array(22),ed=new DataView(end.buffer);
+  ed.setUint32(0,0x06054b50,true);ed.setUint16(4,0,true);ed.setUint16(6,0,true);ed.setUint16(8,central.length,true);ed.setUint16(10,central.length,true);ed.setUint32(12,centralBytes.length,true);ed.setUint32(16,offset,true);ed.setUint16(20,0,true);
+  return new Blob([...records,centralBytes,end],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+function wordParagraph(node,ctx,format={},prefix=''){
+  const runs=prefix?wordRun(prefix,format):'';
+  const content=[...node.childNodes].map(child=>wordInline(child,ctx,format)).join('');
+  const align=(node.style?.textAlign||node.getAttribute?.('align')||'').toLowerCase();
+  const jc={right:'right',left:'left',center:'center',justify:'both'}[align];
+  const ind=node.tagName==='BLOCKQUOTE'||node.classList?.contains('indent')?'<w:ind w:right="420"/>':'';
+  const pPr=`<w:pPr><w:bidi/>${jc?`<w:jc w:val="${jc}"/>`:''}${ind}</w:pPr>`;
+  return `<w:p>${pPr}${runs}${content||(!runs?'<w:r><w:rPr><w:rtl/></w:rPr><w:t></w:t></w:r>':'')}</w:p>`;
+}
+function wordInline(node,ctx,format={}){
+  if(node.nodeType===3)return node.nodeValue?.trim()?wordRun(node.nodeValue,format):'';
+  if(node.nodeType!==1)return '';
+  const tag=node.tagName;
+  if(tag==='BR')return '<w:r><w:rPr><w:rtl/></w:rPr><w:br/></w:r>';
+  if(tag==='IMG')return wordImageRun(node,ctx);
+  const next={...format};
+  if(tag==='B'||tag==='STRONG')next.bold=true;
+  if(tag==='I'||tag==='EM')next.italic=true;
+  if(tag==='U')next.underline=true;
+  if(tag==='S'||tag==='STRIKE')next.strike=true;
+  const size=(node.style?.fontSize||'').match(/^(\d+(?:\.\d+)?)(pt|px)$/i);
+  const legacySize=tag==='FONT'?{1:8,2:10,3:12,4:14,5:18,6:24,7:36}[node.getAttribute('size')]:0;
+  if(size)next.size=String(Math.round(parseFloat(size[1])*(size[2].toLowerCase()==='px'?1.5:2)));
+  else if(legacySize)next.size=String(legacySize*2);
+  const font=(node.style?.fontFamily||node.getAttribute('face')||'').replace(/["']/g,'').split(',')[0].trim();
+  if(font)next.font=font;
+  const color=(node.style?.color||node.getAttribute('color')||'').trim();
+  const hex=color.match(/^#([0-9a-f]{6})$/i),rgb=color.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i);
+  if(hex)next.color=hex[1].toUpperCase();else if(rgb&&rgb.slice(1).every(v=>Number(v)<=255))next.color=rgb.slice(1).map(v=>Number(v).toString(16).padStart(2,'0')).join('').toUpperCase();
+  return [...node.childNodes].map(child=>wordInline(child,ctx,next)).join('');
+}
+function wordImageRun(image,ctx){
+  const src=image.getAttribute('src')||'',match=src.match(/^data:image\/(png|jpeg);base64,([a-z0-9+/=]+)$/i);if(!match)return '';
+  const mime=match[1].toLowerCase(),ext=mime==='jpeg'?'jpg':'png',key=src;
+  let item=ctx.imageMap.get(key);
+  if(!item){
+    const id=`rIdImg${ctx.imageMap.size+1}`,name=`image${ctx.imageMap.size+1}.${ext}`;
+    const binary=atob(match[2]),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    item={id,name,bytes};ctx.imageMap.set(key,item);ctx.images.push(item);
+  }
+  const compact=image.classList.contains('letter-stamp-compact'),stamp=image.classList.contains('letter-stamp-image');
+  const cx=compact?720000:stamp?1224000:1728000,cy=compact?720000:stamp?1224000:576000,docId=++ctx.docPr;
+  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${docId}" name="${xmlEscape(item.name)}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${docId}" name="${xmlEscape(item.name)}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${item.id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+}
+function wordTable(node,ctx){
+  const borders='<w:tblBorders><w:top w:val="single" w:sz="4" w:color="A0A0A0"/><w:left w:val="single" w:sz="4" w:color="A0A0A0"/><w:bottom w:val="single" w:sz="4" w:color="A0A0A0"/><w:right w:val="single" w:sz="4" w:color="A0A0A0"/><w:insideH w:val="single" w:sz="4" w:color="A0A0A0"/><w:insideV w:val="single" w:sz="4" w:color="A0A0A0"/></w:tblBorders>';
+  const tableRows=[...node.querySelectorAll('tr')];
+  const columns=Math.max(1,...tableRows.map(row=>[...row.children].filter(cell=>cell.tagName==='TD'||cell.tagName==='TH').length));
+  const grid=Array.from({length:columns},()=>'<w:gridCol w:w="2000"/>').join('');
+  const rows=tableRows.map(row=>`<w:tr>${[...row.children].filter(cell=>cell.tagName==='TD'||cell.tagName==='TH').map(cell=>`<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>${wordParagraph(cell,ctx,cell.tagName==='TH'?{bold:true}:{})}</w:tc>`).join('')}</w:tr>`).join('');
+  return `<w:tbl><w:tblPr>${borders}</w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>`;
+}
+function wordFlow(node,ctx){
+  const out=[];let inline=[];
+  const flush=()=>{if(inline.length){const fake=node.ownerDocument.createElement('p');inline.forEach(n=>fake.appendChild(n.cloneNode(true)));out.push(wordParagraph(fake,ctx));inline=[];}};
+  for(const child of [...node.childNodes]){
+    if(child.nodeType===3){if(child.nodeValue?.trim())inline.push(child);continue;}
+    if(child.nodeType!==1){continue;}
+    const tag=child.tagName;
+    if(tag==='TABLE'){flush();out.push(wordTable(child,ctx));}
+    else if(tag==='P'){flush();out.push(wordParagraph(child,ctx));}
+    else if(tag==='UL'||tag==='OL'){
+      flush();let n=0;for(const li of [...child.children].filter(x=>x.tagName==='LI')){n++;out.push(wordParagraph(li,ctx,{},tag==='OL'?`${n}. `:'• '));}
+    }else if(tag==='DIV'||tag==='BLOCKQUOTE'){
+      const hasBlocks=[...child.children].some(el=>['DIV','P','TABLE','UL','OL'].includes(el.tagName));
+      if(hasBlocks){flush();out.push(wordFlow(child,ctx));}
+      else {flush();out.push(wordParagraph(child,ctx));}
+    }else inline.push(child);
+  }
+  flush();return out.join('');
+}
+function wordDocxBlob(letter){
+  const tpl=TPL_BY_ID[letter.tplId];if(!tpl)throw new Error('قالب الخطاب غير متاح');
+  const company=letter.companyId?companyById(letter.companyId):activeCompany();
+  const html=renderSheetHTML(tpl,letter.values||{},{ref:letter.ref||'',company});
+  const parsed=new DOMParser().parseFromString(html,'text/html'),root=parsed.querySelector('.sheet-inner')||parsed.body;
+  const ctx={imageMap:new Map(),images:[],docPr:0};
+  const body=wordFlow(root,ctx)||'<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t></w:t></w:r></w:p>';
+  const imageRelations=ctx.images.map(image=>`<Relationship Id="${image.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${image.name}"/>`).join('');
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${imageRelations}</Relationships>`;
+  const types=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Cairo" w:hAnsi="Cairo" w:cs="Cairo"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:bidi/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
+  const files=[['[Content_Types].xml',types],['_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],['word/document.xml',doc],['word/_rels/document.xml.rels',rels],['word/styles.xml',styles],...ctx.images.map(image=>[`word/media/${image.name}`,image.bytes])];
+  return docxZip(files);
+}
+function exportLetterWord(letter){
+  try{
+    const blob=wordDocxBlob(letter),ref=String(letter.ref||'lettre').replace(/[\\/:*?"<>|]/g,'_');
+    download(blob,`Lettre_${ref}.docx`);toast('تم تصدير الخطاب بصيغة Word');
+  }catch(error){console.error('Word export failed',error);toast(error.message||'تعذّر تصدير ملف Word','err');}
+}
+function exportCurrentLetterWord(){
+  const tpl=TPL_BY_ID[composerState.tplId];if(!tpl)return;
+  const values=currentValues(),ref=composerState.editingId?composerState.ref:peekRef(tpl.code);
+  exportLetterWord({tplId:tpl.id,ref,companyId:activeCompany().id,values});
 }
 async function saveLetter(status, options={}){
   const tpl = TPL_BY_ID[composerState.tplId];
@@ -6202,6 +6361,7 @@ function bindArchive(){
   $$('[data-open]').forEach(b=>b.onclick = ()=>openRecordModal(b.dataset.open));
   $$('[data-edit]').forEach(b=>b.onclick = ()=>{ const r = DB.letters.find(l=>l.id===b.dataset.edit); openComposer(r.tplId, r); go('new'); });
   $$('[data-print]').forEach(b=>b.onclick = ()=>{ const r = DB.letters.find(l=>l.id===b.dataset.print); printRecord(r); });
+  $$('[data-word]').forEach(b=>b.onclick=()=>{const r=DB.letters.find(l=>l.id===b.dataset.word);if(r)exportLetterWord(r);});
   $$('[data-del]').forEach(b=>b.onclick = async ()=>{
     const r = DB.letters.find(l=>l.id===b.dataset.del);
     if(confirm(`حذف الخطاب ${r.ref} نهائياً؟`)){
@@ -6229,6 +6389,7 @@ function openRecordModal(id){
     </div>
     <div class="modal-f">
       <button class="btn btn-gold" data-mprint>🖨 طباعة / PDF</button>
+      <button class="btn" data-mword>📝 تصدير Word</button>
       <button class="btn" data-medit>✏️ تعديل</button>
       <div class="spacer"></div>
       <span class="badge ${r.status==='archived'?'green':'gold'}">${r.status==='archived'?'مؤرشف':'مسودة'}</span>
@@ -6238,6 +6399,7 @@ function openRecordModal(id){
   bg.querySelector('[data-close]').onclick = ()=>bg.classList.remove('open');
   bg.dataset.close = '';
   bg.querySelector('[data-mprint]').onclick = ()=>printRecord(r);
+  bg.querySelector('[data-mword]').onclick=()=>exportLetterWord(r);
   bg.querySelector('[data-medit]').onclick = ()=>{ bg.classList.remove('open'); openComposer(r.tplId, r); go('new'); };
 }
 function exportCSV(){
