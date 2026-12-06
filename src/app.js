@@ -425,7 +425,7 @@ function renderSheetHTML(tpl, v, opts={}){
     : (tpl.subject ? tpl.subject(v,{company:co}) : '');
   const bodySource=contentOverride?.bodyText
     ? editableTemplateBody(contentOverride.bodyText,tpl,v,{company:co})
-    : (tpl.body ? tpl.body(v,{company:co}) : '');
+    : (tpl.id==='free' ? richTextOutputHTML(v.body||'') : (tpl.body ? tpl.body(v,{company:co}) : ''));
   const closingSource=contentOverride?.closingText
     ? customInterpolate(contentOverride.closingText,v,{company:co},tpl.fields||[])
     : (tpl.id==='free' && Object.prototype.hasOwnProperty.call(v,'closing')
@@ -825,6 +825,42 @@ function viewComposer(){
   </div>`;
 }
 
+function hasRichTextMarkup(value){return /<(?:p|div|br|strong|b|em|i|u|s|strike|span|ul|ol|li|blockquote|font)\b/i.test(String(value||''));}
+function sanitizeRichTextHTML(value){
+  if(typeof DOMParser==='undefined')return esc(value||'');
+  const parsed=new DOMParser().parseFromString(`<div>${String(value||'')}</div>`,'text/html');
+  const root=parsed.body.firstElementChild;
+  const allowed=new Set(['P','DIV','BR','B','STRONG','I','EM','U','S','STRIKE','SPAN','UL','OL','LI','BLOCKQUOTE','FONT']);
+  const sizeMap={1:'8pt',2:'10pt',3:'12pt',4:'14pt',5:'18pt',6:'24pt',7:'36pt'};
+  const clean=node=>{
+    if(node.nodeType===3)return esc(node.nodeValue||'');
+    if(node.nodeType!==1)return '';
+    const tag=node.tagName;
+    if(['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH','TEMPLATE'].includes(tag))return '';
+    const children=[...node.childNodes].map(clean).join('');
+    if(!allowed.has(tag))return children;
+    if(tag==='BR')return '<br>';
+    const styles=[];
+    const align=(node.style?.textAlign||'').toLowerCase();
+    if(['left','right','center','justify'].includes(align))styles.push(`text-align:${align}`);
+    let fontSize=(node.style?.fontSize||'').trim();
+    if(tag==='FONT'&&!fontSize&&sizeMap[node.getAttribute('size')])fontSize=sizeMap[node.getAttribute('size')];
+    if(/^(?:[8-9]|[1-6][0-9]|7[0-2])(?:px|pt)$/.test(fontSize))styles.push(`font-size:${fontSize}`);
+    const style=styles.length?` style="${styles.join(';')}"`:'';
+    return `<${tag.toLowerCase()}${style}>${children}</${tag.toLowerCase()}>`;
+  };
+  return [...root.childNodes].map(clean).join('');
+}
+function richTextEditorContent(value){
+  const text=String(value||'');
+  if(hasRichTextMarkup(text))return sanitizeRichTextHTML(text);
+  return text.split(/\r?\n/).map(line=>line?esc(line):'<br>').join('<br>');
+}
+function richTextOutputHTML(value){
+  const text=String(value||'');
+  if(hasRichTextMarkup(text))return sanitizeRichTextHTML(text);
+  return text.split(/\r?\n/).map(line=>line.trim()?`<p class="indent">${esc(line)}</p>`:'<p>&nbsp;</p>').join('');
+}
 function fieldHTML(f, val){
   const req = f.req? '<span class="req"> *</span>' : '';
   const span = f.span===2? 'span2' : '';
@@ -837,6 +873,20 @@ function fieldHTML(f, val){
         ${list.map(e=>`<option value="${esc(e.id)}" ${val===e.id?'selected':''}>${esc(e.name)}${e.position? ' — '+esc(e.position):''}</option>`).join('')}
       </select>
     </div>`;
+  }
+  if(f.type==='richtext'){
+    return `<div class="field span2 rich-text-field"><label>${esc(f.label)}${req}</label>
+      <div class="rich-editor-toolbar no-print" role="toolbar" aria-label="تنسيق نص الخطاب">
+        <select data-rich-size aria-label="حجم الخط" title="حجم الخط"><option value="2">10</option><option value="3" selected>12</option><option value="4">14</option><option value="5">18</option><option value="6">24</option><option value="7">36</option></select>
+        <button type="button" data-rich-command="bold" title="عريض"><b>ع</b></button><button type="button" data-rich-command="italic" title="مائل"><i>م</i></button><button type="button" data-rich-command="underline" title="تحته خط"><u>س</u></button><button type="button" data-rich-command="strikeThrough" title="يتوسطه خط"><s>ش</s></button>
+        <span class="rich-toolbar-sep"></span>
+        <button type="button" data-rich-command="justifyRight" title="محاذاة لليمين">☰<small>يمين</small></button><button type="button" data-rich-command="justifyCenter" title="توسيط">☰<small>وسط</small></button><button type="button" data-rich-command="justifyLeft" title="محاذاة لليسار">☰<small>يسار</small></button>
+        <span class="rich-toolbar-sep"></span>
+        <button type="button" data-rich-command="indent" title="زيادة الإزاحة">⇥</button><button type="button" data-rich-command="outdent" title="تقليل الإزاحة">⇤</button>
+        <button type="button" data-rich-command="insertUnorderedList" title="قائمة نقطية">• قائمة</button><button type="button" data-rich-command="insertOrderedList" title="قائمة مرقمة">1. قائمة</button>
+        <button type="button" data-rich-command="removeFormat" title="إزالة التنسيق">مسح التنسيق</button>
+      </div>
+      <div class="rich-editor-surface" contenteditable="true" role="textbox" aria-multiline="true" dir="rtl" data-rich-editor="${esc(f.k)}" data-placeholder="اكتب نص الخطاب وحدد جزءاً منه لتنسيقه">${richTextEditorContent(val)}</div></div>`;
   }
   if(f.type==='textarea'){
     return `<div class="field span2"><label>${esc(f.label)}${req}</label>
@@ -1590,6 +1640,7 @@ function currentValues(){
       if(el.name) v[el.name] = el.value;
       if(el.hasAttribute('data-emp-select')) v._empId = el.value;
     });
+    $$('[data-rich-editor]',form).forEach(editor=>{v[editor.dataset.richEditor]=sanitizeRichTextHTML(editor.innerHTML);});
     if(tpl?.id==='supplier_order') v.items=$$('.po-item-row',form).map(row=>Object.fromEntries($$('[data-po-field]',row).map(el=>[el.dataset.poField,el.value])));
   }
   return v;
@@ -1649,6 +1700,44 @@ function bindComposer(){
       }
       updatePreview();
     });
+    const editor=$('[data-rich-editor]',form);
+    const toolbar=$('[role="toolbar"][aria-label="تنسيق نص الخطاب"]',form);
+    if(editor&&toolbar){
+      let savedRange=null;
+      const captureRange=()=>{
+        const selection=window.getSelection();
+        if(selection?.rangeCount&&editor.contains(selection.getRangeAt(0).commonAncestorContainer))savedRange=selection.getRangeAt(0).cloneRange();
+      };
+      const restoreRange=()=>{
+        editor.focus();
+        if(!savedRange)return;
+        const selection=window.getSelection();selection.removeAllRanges();selection.addRange(savedRange);
+      };
+      editor.addEventListener('keyup',captureRange);editor.addEventListener('mouseup',captureRange);
+      editor.addEventListener('paste',event=>{
+        event.preventDefault();
+        const text=event.clipboardData?.getData('text/plain')||'';
+        document.execCommand('insertText',false,text);
+        updatePreview();captureRange();
+      });
+      toolbar.addEventListener('pointerdown',event=>{
+        captureRange();
+        if(event.target.closest('button'))event.preventDefault();
+      });
+      toolbar.addEventListener('click',event=>{
+        const button=event.target.closest('[data-rich-command]');if(!button)return;
+        restoreRange();
+        document.execCommand(button.dataset.richCommand,false,null);
+        editor.dispatchEvent(new Event('input',{bubbles:true}));captureRange();
+      });
+      const sizeSelect=$('[data-rich-size]',toolbar);
+      if(sizeSelect)sizeSelect.addEventListener('change',()=>{
+        restoreRange();
+        const level=String(sizeSelect.value||'3');
+        document.execCommand('fontSize',false,level);
+        editor.dispatchEvent(new Event('input',{bubbles:true}));captureRange();
+      });
+    }
   }
   requestAnimationFrame(fitSheet);
   if(API_ON && !composerState.editingId) refreshPreviewRef();

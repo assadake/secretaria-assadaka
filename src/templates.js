@@ -284,7 +284,7 @@ const TEMPLATES = [
   fields:[
     {k:'recipientEntity', label:'الجهة / الشخص (اختياري)', span:2},
     {k:'subject', label:'الموضوع', span:2},
-    {k:'body', type:'textarea', label:'نص الخطاب', span:2, rows:12},
+    {k:'body', type:'richtext', label:'نص الخطاب — تنسيق النص', span:2, rows:12},
     {k:'closing', type:'textarea', label:'عبارة الختام (يمكن تعديلها أو تركها فارغة)', span:2, rows:2},
     {k:'signTitle', label:'صفة الموقّع (يمكن حذفها بتركها فارغة)', span:2},
     {k:'signName', label:'السطر الإضافي للموقّع (يمكن حذفه بتركه فارغاً)', span:2},
