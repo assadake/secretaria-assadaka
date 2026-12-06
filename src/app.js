@@ -437,17 +437,22 @@ function renderSheetHTML(tpl, v, opts={}){
   const closing=applyFixedTextRules(closingSource,tpl.id);
   const attach   = v.attach ? `<p class="mt8"><b>المرفقات:</b> ${esc(v.attach)}</p>` : '';
 
+  const signatureHTML=co.signatureImg&&v._includeSignature!==false?`<img class="letter-signature-image" src="${esc(co.signatureImg)}" alt="توقيع معتمد">`:'';
+  const stampHTML=st.showStamp&&v._includeStamp!==false
+    ? (co.stampImg?`<img class="letter-stamp-image" src="${esc(co.stampImg)}" alt="الختم الرسمي">`:'<div class="stamp">الختم الرسمي</div>')
+    : '';
   const sign = tpl.customSign
     ? tpl.customSign(v, {company:co})
     : (tpl.id==='free')
       ? (()=>{
           const title=Object.prototype.hasOwnProperty.call(v,'signTitle')?String(v.signTitle||''):(co.signTitle||'الإدارة العامة');
           const name=Object.prototype.hasOwnProperty.call(v,'signName')?String(v.signName||''):(co.signName||'المفوض العام للشركة');
-          return title||name?`<div class="l-sign"><div class="blk">${title?`<div class="t">${esc(title)}</div>`:''}<div class="space"></div>${name?`<div class="nm">${esc(name)}</div>`:''}</div>${st.showStamp?`<div class="stamp">الختم الرسمي</div>`:''}</div>`:'';
+          const block=title||name||signatureHTML?`<div class="blk">${title?`<div class="t">${esc(title)}</div>`:''}<div class="space">${signatureHTML}</div>${name?`<div class="nm">${esc(name)}</div>`:''}</div>`:'';
+          return block||stampHTML?`<div class="l-sign">${block}${stampHTML}</div>`:'';
         })()
       : (tpl.id==='memo')
-        ? `<div class="l-sign"><div class="blk"><div class="t">${esc(co.signTitle||'')}</div><div class="space"></div><div class="nm">${esc(co.signName||'الاسم / التوقيع')}</div></div></div>`
-        : `<div class="l-sign"><div class="blk"><div class="t">${esc(co.signTitle||'الإدارة العامة')}</div><div class="space"></div><div class="nm">${esc(co.signName||'الاسم / التوقيع والختم')}</div></div>${st.showStamp?`<div class="stamp">الختم الرسمي</div>`:''}</div>`;
+        ? `<div class="l-sign"><div class="blk"><div class="t">${esc(co.signTitle||'')}</div><div class="space">${signatureHTML}</div><div class="nm">${esc(co.signName||'الاسم / التوقيع')}</div></div></div>`
+        : `<div class="l-sign"><div class="blk"><div class="t">${esc(co.signTitle||'الإدارة العامة')}</div><div class="space">${signatureHTML}</div><div class="nm">${esc(co.signName||'الاسم / التوقيع والختم')}</div></div>${stampHTML}</div>`;
 
   const useDualGroup = !!(tpl.dualLogo || lay === 'group');
   const showWM = (std.useWatermark !== false) && st.showWatermark !== false && a.watermark && !fullpage;
@@ -797,6 +802,7 @@ function viewComposer(){
         ${tpl.fields.map(f=>fieldHTML(f, v[f.k] ?? '')).join('')}
         ${tpl.id==='supplier_order'?supplierOrderItemsHTML(v.items):''}
         <div class="field span2"><label>المورد المرتبط بالخطاب (اختياري — لتصنيفه في أرشيف الموردين)</label><input name="_archiveSupplier" list="supplierNameOptions" value="${esc(v._archiveSupplier||v.supplierName||'')}" placeholder="اختر أو اكتب اسم المورد"><datalist id="supplierNameOptions">${supplierNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+        ${activeCompany().signatureImg||activeCompany().stampImg?`<div class="field span2 letter-auth-controls"><label>التوقيع والختم في هذا الخطاب</label><div class="flex">${activeCompany().signatureImg?`<label class="letter-auth-option"><input type="checkbox" name="_includeSignature" ${v._includeSignature!==false?'checked':''}> إدراج التوقيع</label>`:''}${activeCompany().stampImg&&DB.settings.showStamp!==false?`<label class="letter-auth-option"><input type="checkbox" name="_includeStamp" ${v._includeStamp!==false?'checked':''}> إدراج صورة الختم</label>`:''}</div><small class="muted">تُدار الصور من صفحة الشركات، وتُحفظ هذه الخيارات مع الخطاب.</small></div>`:''}
       </form>
 
       <div class="actions">
@@ -1637,7 +1643,7 @@ function currentValues(){
   const form = $('#letterForm');
   if(form){
     $$('input,select,textarea', form).forEach(el=>{
-      if(el.name) v[el.name] = el.value;
+      if(el.name) v[el.name] = el.type==='checkbox'?el.checked:el.value;
       if(el.hasAttribute('data-emp-select')) v._empId = el.value;
     });
     $$('[data-rich-editor]',form).forEach(editor=>{v[editor.dataset.richEditor]=sanitizeRichTextHTML(editor.innerHTML);});
@@ -2471,8 +2477,8 @@ function companyImageUploadHTML(key,label,hint,value){
 }
 function companyModal(co){
   const isNew = !co;
-  const c = co || {id:'', name:'', short:'', code:'', nameEn:'', address:'', phone:'', web:'', email:'', signTitle:'المدير العام', signName:'', headerImg:'', footerImg:'', watermarkImg:'', useWatermark:true, refLabel:'الرقم', layout:'ais'};
-  const companyImages={headerImg:c.headerImg||'',footerImg:c.footerImg||'',watermarkImg:c.watermarkImg||''};
+  const c = co || {id:'', name:'', short:'', code:'', nameEn:'', address:'', phone:'', web:'', email:'', signTitle:'المدير العام', signName:'', headerImg:'', footerImg:'', watermarkImg:'', signatureImg:'', stampImg:'', useWatermark:true, refLabel:'الرقم', layout:'ais'};
+  const companyImages={headerImg:c.headerImg||'',footerImg:c.footerImg||'',watermarkImg:c.watermarkImg||'',signatureImg:c.signatureImg||'',stampImg:c.stampImg||''};
   const bg = $('#modalBg');
   bg.innerHTML = `<div class="modal">
     <div class="modal-h"><h3>${isNew?'إضافة شركة':'تعديل بيانات الشركة'}</h3><div class="spacer"></div><button class="btn btn-sm" data-close>✕</button></div>
@@ -2487,6 +2493,7 @@ function companyModal(co){
         <div class="field"><label>الموقع الإلكتروني</label><input name="web" value="${esc(c.web)}"></div>
         <div class="field"><label>صفة الموقّع</label><input name="signTitle" value="${esc(c.signTitle)}"></div>
         <div class="field span2"><label>اسم الموقّع (اختياري)</label><input name="signName" value="${esc(c.signName)}"></div>
+        <div class="field span2"><label>صور التوقيع والختم المعتمد</label><div class="small muted">ارفع صورة بخلفية شفافة إن أمكن. تُدرج حسب الاختيار في محرر الخطاب وتظهر عند الطباعة.</div><div class="slots mt8" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${companyImageUploadHTML('signatureImg','التوقيع','يفضّل PNG شفاف لتوقيع الممثل المعتمد',companyImages.signatureImg)}${companyImageUploadHTML('stampImg','الختم الرسمي','يفضّل PNG شفاف لصورة الختم',companyImages.stampImg)}</div></div>
         ${isNew? `<div class="field span2"><div class="alert info" style="margin:0">يمكنك استيراد صور الترويسة والتذييل الآن؛ ستظهر تلقائياً في نموذج الشركة الأول، ويمكن تغييرها أو إضافة نماذج أخرى لاحقاً.</div><div class="slots mt8" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${companyImageUploadHTML('headerImg','الترويسة','صورة أعلى الصفحة — PNG أو JPG',companyImages.headerImg)}${companyImageUploadHTML('footerImg','التذييل','صورة أسفل الصفحة — PNG أو JPG',companyImages.footerImg)}${companyImageUploadHTML('watermarkImg','العلامة المائية','يفضّل PNG شفاف',companyImages.watermarkImg)}</div></div>`:''}
         <div class="field span2">
           <div class="alert info" style="margin:0">
@@ -2523,14 +2530,28 @@ function companyModal(co){
     $$('[data-company-image]',bg).forEach(inp=>inp.onchange=async()=>{
       const file=inp.files[0]; if(!file) return;
       try{
-        const key=inp.dataset.companyImage, isWM=key==='watermarkImg';
-        companyImages[key]=await readImageFile(file,{maxW:isWM?1400:2200,png:isWM});
+        const key=inp.dataset.companyImage, transparent=['watermarkImg','signatureImg','stampImg'].includes(key);
+        const maxW=key==='watermarkImg'?1400:transparent?1200:2200;
+        companyImages[key]=await readImageFile(file,{maxW,png:transparent});
         refreshCompanyImage(key); toast('تم تحميل الصورة');
       }catch(err){toast(err.message||'تعذّر تحميل الصورة','err');}
     });
     $$('[data-company-img-clear]',bg).forEach(btn=>btn.onclick=()=>{
       companyImages[btn.dataset.companyImgClear]=''; refreshCompanyImage(btn.dataset.companyImgClear);
     });
+  }else{
+    const refreshAuthImage=key=>{
+      const preview=bg.querySelector(`[data-company-img-preview="${key}"]`);
+      const clear=bg.querySelector(`[data-company-img-clear="${key}"]`);
+      if(preview)preview.innerHTML=companyImages[key]?`<img src="${esc(companyImages[key])}" alt="">`:'<div class="slot-empty">لا توجد صورة</div>';
+      if(clear)clear.disabled=!companyImages[key];
+    };
+    $$('[data-company-image]',bg).forEach(input=>input.onchange=async()=>{
+      const file=input.files[0];if(!file)return;
+      try{const key=input.dataset.companyImage;companyImages[key]=await readImageFile(file,{maxW:1200,png:true});refreshAuthImage(key);toast('تم تحميل الصورة');}
+      catch(error){toast(error.message||'تعذّر تحميل الصورة','err');}
+    });
+    $$('[data-company-img-clear]',bg).forEach(button=>button.onclick=()=>{companyImages[button.dataset.companyImgClear]='';refreshAuthImage(button.dataset.companyImgClear);});
   }
   const stdBtn=$('#coStdBtn',bg);
   if(stdBtn) stdBtn.onclick=()=>{ bg.classList.remove('open'); render('companies'); };
@@ -2541,7 +2562,7 @@ function companyModal(co){
     if(isNew){
       const nco = {id:uid(), ...c, ...data, ...companyImages};
       DB.companies.push(nco); await persistDoc('company', nco); toast('تمت إضافة الشركة');
-    } else { Object.assign(co, data); await persistDoc('company', co); toast('تم التحديث'); }
+    } else { Object.assign(co, data, companyImages); await persistDoc('company', co); toast('تم تحديث بيانات الشركة والتوقيع والختم'); }
     bg.classList.remove('open'); render('companies');
   };
 }

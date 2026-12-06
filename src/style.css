@@ -160,6 +160,12 @@ h1,h2,h3,h4{margin:0;font-weight:700;line-height:1.35}
 .l-sign .blk .nm{margin-top:2mm}
 .l-sign .space{height:16mm}
 .stamp{margin-top:6mm;width:34mm;height:34mm;border:1.5px dashed #b9c3d6;border-radius:50%;display:grid;place-items:center;font-size:8.5pt;color:#9aa6bd}
+.letter-signature-image{display:block;max-width:48mm;max-height:16mm;margin:0 auto;object-fit:contain}
+.letter-stamp-image{display:block;width:34mm;height:34mm;margin-top:6mm;object-fit:contain}
+.letter-stamp-compact{width:20mm;height:20mm;margin-top:0}
+.letter-auth-controls{padding:10px 12px;border:1px solid #dfe5ed;border-radius:8px;background:#f8fafd}
+.letter-auth-option{display:inline-flex!important;align-items:center;gap:7px;font-weight:500!important}
+.letter-auth-option input{width:auto!important}
 .l-note{font-size:10pt;color:#444;border-top:1px solid #dfe5ef;padding-top:2.5mm;margin-top:6mm}
 .l-footer-note{font-size:9pt;color:#7b8698;text-align:center;margin-top:auto;padding-top:6mm}
 .watermark{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:.045;font-size:120pt;font-weight:700;color:#12305f}
