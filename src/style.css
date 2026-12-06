@@ -160,6 +160,12 @@ h1,h2,h3,h4{margin:0;font-weight:700;line-height:1.35}
 .l-sign .blk .nm{margin-top:2mm}
 .l-sign .space{height:16mm}
 .stamp{margin-top:6mm;width:34mm;height:34mm;border:1.5px dashed #b9c3d6;border-radius:50%;display:grid;place-items:center;font-size:8.5pt;color:#9aa6bd}
+.letter-signature-image{display:block;max-width:48mm;max-height:16mm;margin:0 auto;object-fit:contain}
+.letter-stamp-image{display:block;width:34mm;height:34mm;margin-top:6mm;object-fit:contain}
+.letter-stamp-compact{width:20mm;height:20mm;margin-top:0}
+.letter-auth-controls{padding:10px 12px;border:1px solid #dfe5ed;border-radius:8px;background:#f8fafd}
+.letter-auth-option{display:inline-flex!important;align-items:center;gap:7px;font-weight:500!important}
+.letter-auth-option input{width:auto!important}
 .l-note{font-size:10pt;color:#444;border-top:1px solid #dfe5ef;padding-top:2.5mm;margin-top:6mm}
 .l-footer-note{font-size:9pt;color:#7b8698;text-align:center;margin-top:auto;padding-top:6mm}
 .watermark{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:.045;font-size:120pt;font-weight:700;color:#12305f}
@@ -853,6 +859,18 @@ table.tbl td{padding:8px 11px}
 .template-token-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;background:#f7f9fc;border:1px solid #e6ebf2;border-radius:8px}
 .template-token-tools label{font-size:12px;font-weight:700;color:#30415b}
 .template-token-tools select{min-width:210px;flex:1;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:inherit}
+.rich-editor-toolbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:7px;background:#f5f7fa;border:1px solid #d8dfe8;border-bottom:0;border-radius:8px 8px 0 0}
+.rich-editor-toolbar button,.rich-editor-toolbar select{min-height:32px;padding:4px 8px;border:1px solid #d4dce7;border-radius:6px;background:#fff;color:#273a55;cursor:pointer;font-size:12px}
+.rich-editor-toolbar button:hover{background:#eaf0f8;border-color:#aebed2}
+.rich-editor-toolbar button small{display:block;font-size:9px;line-height:1.1}
+.rich-editor-toolbar select{min-width:62px}
+.rich-toolbar-sep{height:23px;border-right:1px solid #ccd5e1;margin:0 3px}
+.rich-editor-surface{min-height:260px;padding:12px 14px;border:1px solid #d8dfe8;border-radius:0 0 8px 8px;background:#fff;direction:rtl;text-align:right;line-height:1.8;outline:none;overflow-wrap:anywhere}
+.rich-editor-surface:focus{border-color:#5577a4;box-shadow:0 0 0 3px rgba(41,79,126,.09)}
+.rich-editor-surface:empty:before{content:attr(data-placeholder);color:#98a3b3;pointer-events:none}
+.rich-editor-surface p{margin:0 0 7px}
+.rich-editor-surface ul,.rich-editor-surface ol{padding-right:28px;padding-left:0}
+@media(max-width:640px){.rich-editor-toolbar{gap:4px}.rich-editor-toolbar button{padding:4px 6px}.rich-editor-surface{min-height:220px}}
 .panel-h h3{font-size:14px}
 .panel-sticky{top:88px;max-height:calc(100vh - 105px)}
 .workbench{grid-template-columns:minmax(400px,470px) minmax(0,1fr);gap:16px}

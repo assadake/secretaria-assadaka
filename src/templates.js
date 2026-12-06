@@ -284,7 +284,7 @@ const TEMPLATES = [
   fields:[
     {k:'recipientEntity', label:'الجهة / الشخص (اختياري)', span:2},
     {k:'subject', label:'الموضوع', span:2},
-    {k:'body', type:'textarea', label:'نص الخطاب', span:2, rows:12},
+    {k:'body', type:'richtext', label:'نص الخطاب — تنسيق النص', span:2, rows:12},
     {k:'closing', type:'textarea', label:'عبارة الختام (يمكن تعديلها أو تركها فارغة)', span:2, rows:2},
     {k:'signTitle', label:'صفة الموقّع (يمكن حذفها بتركها فارغة)', span:2},
     {k:'signName', label:'السطر الإضافي للموقّع (يمكن حذفه بتركه فارغاً)', span:2},
@@ -388,7 +388,7 @@ const TEMPLATES = [
     <div class="l-sign" style="justify-content:space-between;gap:10mm;margin-top:9mm">
       <div class="blk" style="min-width:48mm"><div class="t">المُسلِّم / مسؤول الحركة</div><div class="space" style="height:14mm"></div><div class="nm">التوقيع: ....................</div></div>
       <div class="blk" style="min-width:48mm"><div class="t">المُستلِم</div><div class="space" style="height:14mm"></div><div class="nm">${esc(v.holder || '....................')}</div></div>
-      <div class="blk" style="min-width:48mm"><div class="t">${esc(c.company.signTitle || 'اعتماد الإدارة')}</div><div class="space" style="height:14mm"></div><div class="nm">${esc(c.company.signName || 'التوقيع والختم')}</div></div>
+      <div class="blk" style="min-width:48mm"><div class="t">${esc(c.company.signTitle || 'اعتماد الإدارة')}</div><div class="space" style="height:20mm;display:flex;align-items:center;justify-content:center;gap:3mm">${c.company.signatureImg&&v._includeSignature!==false?`<img class="letter-signature-image" src="${esc(c.company.signatureImg)}" alt="توقيع معتمد">`:''}${DB.settings.showStamp!==false&&v._includeStamp!==false&&c.company.stampImg?`<img class="letter-stamp-image letter-stamp-compact" src="${esc(c.company.stampImg)}" alt="الختم الرسمي">`:''}</div><div class="nm">${esc(c.company.signName || 'التوقيع والختم')}</div></div>
     </div>`,
 },
 
