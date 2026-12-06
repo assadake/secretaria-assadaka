@@ -190,6 +190,10 @@ function applyFixedTextRules(value, templateId, isHTML=false){
 function templateContentOverride(templateId){
   return (DB.settings.templateContentOverrides||[]).find(x=>x.templateId===templateId) || null;
 }
+function applyRecipientHonorific(toHTML,values={}){
+  const honorific=Object.prototype.hasOwnProperty.call(values,'_recipientHonorific')?String(values._recipientHonorific||''):'— المحترمين';
+  return String(toHTML||'').replace(/\s+—\s*المحترمين/g,honorific?` ${esc(honorific)}`:'');
+}
 function editableTemplateBody(text, tpl, values, ctx){
   return String(text||'').split(/\n\s*\n/).filter(Boolean)
     .map(p=>`<p>${esc(customInterpolate(p,values,ctx,tpl.fields||[])).replace(/\n/g,'<br>')}</p>`).join('');
@@ -431,7 +435,7 @@ function renderSheetHTML(tpl, v, opts={}){
     : (tpl.id==='free' && Object.prototype.hasOwnProperty.call(v,'closing')
       ? String(v.closing||'')
       : (tpl.closing ? tpl.closing(v,{company:co}) : 'وتفضلوا بقبول فائق الاحترام والتقدير'));
-  const toHTML=applyFixedTextRules(toSource,tpl.id,true);
+  const toHTML=applyFixedTextRules(applyRecipientHonorific(toSource,v),tpl.id,true);
   const subj=applyFixedTextRules(subjSource,tpl.id);
   const bodyHTML=applyFixedTextRules(bodySource,tpl.id,true);
   const closing=applyFixedTextRules(closingSource,tpl.id);
@@ -558,7 +562,7 @@ function freeLetterValues(values={}, company=activeCompany()){
 }
 function freshComposer(tplId){
   const id=tplId || composerState.tplId || 'att_work';
-  const values={date:todayISO()};
+  const values={date:todayISO(),_recipientHonorific:'— المحترمين'};
   if(id==='free')Object.assign(values,freeLetterValues({},activeCompany()));
   composerState = { tplId:id, values, editingId:null, ref:null };
 }
@@ -734,6 +738,7 @@ function viewDash(){
 function openComposer(tplId, record){
   if(record){
     let values={...record.values,_archiveSupplier:record.values?._archiveSupplier||record.supplierName||''};
+    if(!Object.prototype.hasOwnProperty.call(values,'_recipientHonorific'))values._recipientHonorific='— المحترمين';
     if(record.tplId==='free')values=freeLetterValues(values);
     composerState = { tplId:record.tplId, values, editingId:record.id, ref:record.ref };
   }else{
@@ -801,6 +806,7 @@ function viewComposer(){
       <form id="letterForm" class="grid2" onsubmit="return false">
         ${tpl.fields.map(f=>fieldHTML(f, v[f.k] ?? '')).join('')}
         ${tpl.id==='supplier_order'?supplierOrderItemsHTML(v.items):''}
+        ${tpl.to&&!tpl.noTo?`<div class="field span2"><label>عبارة الاحترام بعد اسم الجهة المستلمة (اتركها فارغة لحذفها)</label><input name="_recipientHonorific" value="${esc(v._recipientHonorific??'— المحترمين')}" placeholder="مثال: — المحترمين"></div>`:''}
         <div class="field span2"><label>المورد المرتبط بالخطاب (اختياري — لتصنيفه في أرشيف الموردين)</label><input name="_archiveSupplier" list="supplierNameOptions" value="${esc(v._archiveSupplier||v.supplierName||'')}" placeholder="اختر أو اكتب اسم المورد"><datalist id="supplierNameOptions">${supplierNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
         ${activeCompany().signatureImg||activeCompany().stampImg?`<div class="field span2 letter-auth-controls"><label>التوقيع والختم في هذا الخطاب</label><div class="flex">${activeCompany().signatureImg?`<label class="letter-auth-option"><input type="checkbox" name="_includeSignature" ${v._includeSignature!==false?'checked':''}> إدراج التوقيع</label>`:''}${activeCompany().stampImg&&DB.settings.showStamp!==false?`<label class="letter-auth-option"><input type="checkbox" name="_includeStamp" ${v._includeStamp!==false?'checked':''}> إدراج صورة الختم</label>`:''}</div><small class="muted">تُدار الصور من صفحة الشركات، وتُحفظ هذه الخيارات مع الخطاب.</small></div>`:''}
       </form>
