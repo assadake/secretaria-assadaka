@@ -159,7 +159,6 @@ h1,h2,h3,h4{margin:0;font-weight:700;line-height:1.35}
 .l-sign .blk .t{font-weight:700}
 .l-sign .blk .nm{margin-top:2mm}
 .l-sign .space{height:16mm}
-.stamp{margin-top:6mm;width:34mm;height:34mm;border:1.5px dashed #b9c3d6;border-radius:50%;display:grid;place-items:center;font-size:8.5pt;color:#9aa6bd}
 .letter-signature-image{display:block;max-width:48mm;max-height:16mm;margin:0 auto;object-fit:contain}
 .letter-stamp-image{display:block;width:34mm;height:34mm;margin-top:6mm;object-fit:contain}
 .letter-stamp-compact{width:20mm;height:20mm;margin-top:0}

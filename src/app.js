@@ -442,8 +442,8 @@ function renderSheetHTML(tpl, v, opts={}){
   const attach   = v.attach ? `<p class="mt8"><b>المرفقات:</b> ${esc(v.attach)}</p>` : '';
 
   const signatureHTML=co.signatureImg&&v._includeSignature!==false?`<img class="letter-signature-image" src="${esc(co.signatureImg)}" alt="توقيع معتمد">`:'';
-  const stampHTML=st.showStamp&&v._includeStamp!==false
-    ? (co.stampImg?`<img class="letter-stamp-image" src="${esc(co.stampImg)}" alt="الختم الرسمي">`:'<div class="stamp">الختم الرسمي</div>')
+  const stampHTML=st.showStamp&&v._includeStamp!==false&&co.stampImg
+    ? `<img class="letter-stamp-image" src="${esc(co.stampImg)}" alt="الختم الرسمي">`
     : '';
   const sign = tpl.customSign
     ? tpl.customSign(v, {company:co})
