@@ -812,6 +812,8 @@ function viewComposer(){
       </form>
 
       <div class="actions">
+        <button class="btn btn-sm" data-act="letter-document-import">📤 استيراد مستند</button>
+        <input id="letterDocumentInput" type="file" accept="image/*,.pdf,.docx,.xlsx,.csv,.txt" hidden>
         <button class="btn btn-primary" data-act="archive">💾 أرشفة الخطاب</button>
         <button class="btn btn-gold" data-act="pdf">🖨️ طباعة / PDF</button>
         <button class="btn btn-sm" data-act="word">📝 تصدير Word</button>
@@ -1256,9 +1258,11 @@ function viewEmployees(){
       <div class="toolbar">
         <div class="search"><span class="mg">🔍</span><input id="empq" placeholder="بحث بالاسم أو الوظيفة..."></div>
         <button class="btn btn-primary" data-act="emp-new">+ إضافة موظف</button>
+        <button class="btn btn-sm" data-act="emp-document-import">📤 قراءة / مطابقة الوثائق</button>
         <button class="btn btn-sm" data-act="emp-import">استيراد من Excel/CSV</button>
+        <input id="employeeDocumentInput" type="file" multiple accept="image/*,.pdf,.docx,.xlsx,.csv,.txt" hidden>
       </div>
-      <div class="alert info">تُستخدم هذه القائمة لتعبئة نماذج الشهادات وأوامر المهمة تلقائياً بمجرد اختيار الموظف.</div>
+      <div class="alert info">تُستخدم القائمة لتعبئة نماذج الشهادات وأوامر المهمة. ويمكن اختيار عدة وثائق هوية للشخص نفسه لمطابقة بياناتها وإظهار أي تعارض للتصحيح قبل الحفظ.</div>
     </div>
     <div id="empTable">${employeesTable(list)}</div>
   </div>`;
@@ -1266,17 +1270,18 @@ function viewEmployees(){
 function employeesTable(list){
   if(!list.length) return `<div class="empty"><span class="big">👥</span>لا يوجد موظفون بعد — أضف الموظفين لتسريع إعداد الخطابات</div>`;
   return `<div class="table-wrap"><table class="tbl">
-    <thead><tr><th>الاسم</th><th>الوظيفة</th><th>القسم / الإدارة</th><th>الرقم الوطني</th><th>تاريخ الالتحاق</th><th>الشركة</th><th>قطع الهوية</th><th style="text-align:left">إجراءات</th></tr></thead>
+    <thead><tr><th>الاسم</th><th>الوظيفة</th><th>القسم / الإدارة</th><th>الرقم الوطني / الجواز</th><th>تاريخ الالتحاق</th><th>الشركة</th><th>قطع الهوية</th><th style="text-align:left">إجراءات</th></tr></thead>
     <tbody>${list.map(e=>`<tr>
-      <td><b>${esc(e.name)}</b></td>
+      <td><b>${esc(e.name)}</b>${e.nameLatin?`<div class="small muted" dir="ltr">${esc(e.nameLatin)}</div>`:''}</td>
       <td class="small">${esc(e.position||'—')}</td>
       <td class="small">${esc(e.department||'—')}</td>
-      <td class="small muted">${esc(e.nationalId||'—')}</td>
+      <td class="small muted">${esc(e.nationalId||e.passportNumber||'—')}${e.passportNumber&&e.nationalId?`<div>${esc(e.passportNumber)}</div>`:''}</td>
       <td class="small muted">${e.hireDate? fdate(e.hireDate,'short'):'—'}</td>
       <td class="small">${esc(companyById(e.companyId).short)}</td>
       <td><button class="btn btn-sm" data-emp-identity="${esc(e.id)}">📎 ${(e.identityDocuments||[]).length} ملفات</button></td>
       <td><div class="row-actions">
         <button class="btn btn-sm btn-icon" data-emp-edit="${e.id}" title="تعديل">✏️</button>
+        <button class="btn btn-sm btn-icon" data-emp-refresh="${e.id}" title="إعادة قراءة ومطابقة الوثائق">🔄</button>
         <button class="btn btn-sm btn-icon" data-emp-del="${e.id}" title="حذف">🗑</button>
       </div></td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -1775,6 +1780,8 @@ function bindComposer(){
     }
   }
   requestAnimationFrame(fitSheet);
+  const letterDocInput=$('#letterDocumentInput'),letterDocButton=$('[data-act="letter-document-import"]');
+  if(letterDocButton&&letterDocInput){letterDocButton.onclick=()=>letterDocInput.click();letterDocInput.onchange=()=>{const file=letterDocInput.files?.[0];letterDocInput.value='';if(file)beginLetterDocumentImport(file);};}
   if(API_ON && !composerState.editingId) refreshPreviewRef();
   $$('[data-tpl]').forEach(el=>el.onclick = ()=>{
     const v = currentValues();
@@ -2255,17 +2262,20 @@ function bindEmployees(){
   const q = $('#empq');
   if(q) q.oninput = ()=>{
     const t = q.value.trim();
-    const list = DB.employees.filter(e=>!t || (`${e.name} ${e.position} ${e.department} ${e.nationalId}`).includes(t));
+    const list = DB.employees.filter(e=>!t || (`${e.name} ${e.nameLatin} ${e.position} ${e.department} ${e.nationalId} ${e.passportNumber} ${e.nationality}`).includes(t));
     $('#empTable').innerHTML = employeesTable(list);
     bindEmployeeRows();
   };
   bindEmployeeRows();
   const nb = $('[data-act="emp-new"]'); if(nb) nb.onclick = ()=>employeeModal();
   const im = $('[data-act="emp-import"]'); if(im) im.onclick = ()=>toast('الاستيراد: أضف الموظفين يدوياً أو استورد نسخة JSON من الإعدادات','err');
+  const docInput=$('#employeeDocumentInput'),docButton=$('[data-act="emp-document-import"]');
+  if(docButton&&docInput){docButton.onclick=()=>docInput.click();docInput.onchange=()=>{const files=[...(docInput.files||[])];docInput.value='';if(files.length)beginEmployeeDocumentImport(files);};}
 }
 function bindEmployeeRows(){
   $$('[data-emp-edit]').forEach(b=>b.onclick = ()=>employeeModal(DB.employees.find(e=>e.id===b.dataset.empEdit)));
   $$('[data-emp-identity]').forEach(b=>b.onclick=()=>employeeModal(DB.employees.find(e=>e.id===b.dataset.empIdentity)));
+  $$('[data-emp-refresh]').forEach(b=>b.onclick=()=>refreshEmployeeDocumentMatch(DB.employees.find(e=>e.id===b.dataset.empRefresh)));
   $$('[data-emp-del]').forEach(b=>b.onclick = async ()=>{
     if(confirm('حذف هذا الموظف من القائمة؟')){
       DB.employees = DB.employees.filter(e=>e.id!==b.dataset.empDel);
@@ -2303,19 +2313,26 @@ async function compressEmployeeIdentityImage(file){
   }finally{bitmap.close?.();}
   throw new Error('تعذّر ضغط الصورة إلى حجم مناسب؛ جرّب صورة أصغر');
 }
-function employeeModal(emp){
+function employeeModal(emp,options={}){
+  const isExisting=Boolean(emp?.id);
   const e = emp || {id:'', name:'', position:'', department:'', nationalId:'', hireDate:'', companyId:DB.settings.activeCompany, phone:'',identityDocuments:[]};
-  const selectedIdentityFiles=[];
+  const selectedIdentityFiles=[...(options.preparedIdentityFiles||[])];
   const removedIdentityIds=new Set();
   const bg = $('#modalBg');
   bg.innerHTML = `<div class="modal" style="max-width:760px">
-    <div class="modal-h"><h3>${emp?'تعديل بيانات موظف':'إضافة موظف'}</h3><div class="spacer"></div><button class="btn btn-sm" data-close>✕</button></div>
+    <div class="modal-h"><h3>${isExisting?'تعديل بيانات موظف':'إضافة موظف'}</h3><div class="spacer"></div><button class="btn btn-sm" data-close>✕</button></div>
     <div class="modal-b">
+      ${options.refreshMatch?`<div class="alert info">أُعيدت قراءة الوثائق «${esc(options.sourceName||'')}» ومطابقة بياناتها. راجع القيم المصححة والتعارضات؛ لن تُحفظ إلا بعد ضغط «حفظ البيانات والمستندات».</div>`:options.importDraft?`<div class="alert info">حقول أولية من «${esc(options.sourceName||'المستند')}» — راجعها وصححها الآن. لن تُحفظ إلا بعد ضغط «حفظ البيانات والمستندات».</div>`:''}
       <form id="empForm" class="grid2">
-        <div class="field span2"><label>الاسم الكامل <span class="req">*</span></label><input name="name" value="${esc(e.name)}" required></div>
+        <div class="field span2"><label>الاسم الكامل بالعربية <span class="req">*</span></label><input name="name" value="${esc(e.name)}" required></div>
+        <div class="field span2"><label>الاسم باللاتينية ${isExisting?'(اختياري)':'<span class="req">*</span>'}، كما في الجواز</label><input name="nameLatin" value="${esc(e.nameLatin)}" dir="ltr" ${isExisting?'':'required'}></div>
         <div class="field"><label>الوظيفة</label><input name="position" value="${esc(e.position)}"></div>
         <div class="field"><label>القسم / الإدارة</label><input name="department" value="${esc(e.department)}"></div>
         <div class="field"><label>الرقم الوطني</label><input name="nationalId" value="${esc(e.nationalId)}"></div>
+        <div class="field"><label>رقم الجواز</label><input name="passportNumber" value="${esc(e.passportNumber)}"></div>
+        <div class="field"><label>الجنسية</label><input name="nationality" value="${esc(e.nationality)}"></div>
+        <div class="field"><label>تاريخ الميلاد</label><input type="date" name="dateOfBirth" value="${esc(e.dateOfBirth)}"></div>
+        <div class="field"><label>انتهاء صلاحية الجواز</label><input type="date" name="passportExpiryDate" value="${esc(e.passportExpiryDate)}"></div>
         <div class="field"><label>تاريخ الالتحاق</label><input type="date" name="hireDate" value="${esc(e.hireDate)}"></div>
         <div class="field"><label>الهاتف</label><input name="phone" value="${esc(e.phone||'')}"></div>
         <div class="field"><label>الشركة</label>
@@ -2373,7 +2390,8 @@ function employeeModal(emp){
   $('[data-save]',bg).onclick = async ()=>{
     const saveButton=$('[data-save]',bg);
     const f = $('#empForm'); const data = Object.fromEntries(new FormData(f).entries());
-    if(!data.name.trim()){ toast('الاسم مطلوب','err'); f.querySelector('[name=name]').focus(); return; }
+    if(!data.name.trim()){ toast('الاسم بالعربية مطلوب','err'); f.querySelector('[name=name]').focus(); return; }
+    if(!isExisting&&!String(data.nameLatin||'').trim()){ toast('أدخل الاسم باللغتين العربية واللاتينية أو صحّح الاقتراح','err'); f.querySelector('[name=nameLatin]').focus(); return; }
     saveButton.disabled=true;
     try{
       const addedDocuments=await Promise.all(selectedIdentityFiles.map(async file=>({
@@ -2381,7 +2399,7 @@ function employeeModal(emp){
         fileData:await fileToDataURL(file),createdAt:Date.now(),
       })));
       data.identityDocuments=[...(e.identityDocuments||[]).filter(doc=>!removedIdentityIds.has(doc.id)),...addedDocuments];
-      if(emp){
+      if(isExisting){
         const previous={...emp,identityDocuments:[...(emp.identityDocuments||[])]};
         Object.assign(emp,data);
         try{ await persistDoc('employee',emp); }

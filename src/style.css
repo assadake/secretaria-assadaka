@@ -979,3 +979,11 @@ body.nav-open{overflow:hidden}
 .common-companies-print-header .dual-header .sub,.common-companies-print-header .dual-header .meta-line{font-size:8pt}
 @media(max-width:640px){.common-companies-print-header{grid-template-columns:1fr}}
 @media(max-width:640px){.supplier-folder>summary,.supplier-dossier>summary{flex-wrap:wrap}.supplier-upload-row{align-items:stretch;flex-direction:column}.supplier-upload-row select{max-width:100%;width:100%}}
+
+/* Local document-reading review dialogs */
+.document-import-modal{max-width:760px}
+.document-import-modal .modal-b{max-height:min(72vh,760px);overflow:auto}
+.document-import-modal [data-doc-progress]{white-space:pre-wrap}
+.document-import-modal details{padding:10px;border:1px solid var(--line);border-radius:8px}
+.document-import-modal details summary{cursor:pointer;font-weight:700}
+.document-import-modal details textarea{width:100%;margin-top:10px;direction:auto}
