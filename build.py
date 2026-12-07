@@ -11,13 +11,14 @@ parts = {
     'templates': SRC / 'templates.js',
     'credits': SRC / 'credits.js',
     'group': SRC / 'group.js',
+    'documentImport': SRC / 'document-import.js',
     'app': SRC / 'app.js',
 }
 
 html = (SRC / 'index.html').read_text(encoding='utf-8')
 for key, path in parts.items():
     content = path.read_text(encoding='utf-8')
-    if key in ('assets', 'templates', 'credits', 'group', 'app'):
+    if key in ('assets', 'templates', 'credits', 'group', 'documentImport', 'app'):
         content = content.replace('</script', '<\\/script')
     html = html.replace(f'/*@@INCLUDE:{key}@@*/', content)
 
