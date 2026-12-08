@@ -987,3 +987,13 @@ body.nav-open{overflow:hidden}
 .document-import-modal details{padding:10px;border:1px solid var(--line);border-radius:8px}
 .document-import-modal details summary{cursor:pointer;font-weight:700}
 .document-import-modal details textarea{width:100%;margin-top:10px;direction:auto}
+
+/* Free-letter layout controls and signer placement */
+.letter-layout-heading{padding-top:4px}
+.letter-layout-heading h3{margin:0 0 5px;font-size:14px;color:var(--navy,#12305f)}
+.letter-layout-heading p{margin:0}
+.letter-layout-recipient{width:100%}
+.letter-layout-body .indent{text-indent:var(--body-indent,8mm)}
+.letter-free-sign{width:100%;gap:8mm}
+.letter-free-sign .blk{flex:0 1 auto;max-width:100%;overflow-wrap:anywhere}
+.letter-layout-recipient .l-to{margin-bottom:0}
