@@ -439,6 +439,15 @@ function renderSheetHTML(tpl, v, opts={}){
   const subj=applyFixedTextRules(subjSource,tpl.id);
   const bodyHTML=applyFixedTextRules(bodySource,tpl.id,true);
   const closing=applyFixedTextRules(closingSource,tpl.id);
+  const isFreeLetter=tpl.id==='free';
+  const alignValue=(key,fallback)=>['right','center','left','justify'].includes(v[key])?v[key]:fallback;
+  const gapValue=(key,fallback,max=60)=>{const parsed=Number(v[key]);return Number.isFinite(parsed)?Math.min(max,Math.max(0,parsed)):fallback;};
+  const recipientHTML=isFreeLetter&&toHTML?`<div class="letter-layout-recipient" style="text-align:${alignValue('recipientAlign','right')};margin-bottom:${gapValue('recipientGap',5,40)}mm">${toHTML}</div>`:toHTML;
+  const subjectHTML=subj?`<div class="l-subject"${isFreeLetter?` style="text-align:${alignValue('subjectAlign','right')};margin-bottom:${gapValue('subjectGap',6,40)}mm"`:''}>${english?'Subject:':'الموضوع:'} ${esc(subj)}</div>`:'';
+  const bodyWidth=['100%','90%','75%','60%'].includes(v.bodyWidth)?v.bodyWidth:'100%';
+  const bodyPosition=alignValue('bodyAlign','justify'),bodyMargin=bodyPosition==='left'?'0 auto 0 0':bodyPosition==='center'?'0 auto':'0 0 0 auto';
+  const bodyHTMLForSheet=isFreeLetter?`<div class="l-body letter-layout-body" style="width:${bodyWidth};margin:${bodyMargin};text-align:${bodyPosition};--body-indent:${gapValue('bodyIndent',8,40)}mm;margin-bottom:${gapValue('bodyGap',0,40)}mm">${bodyHTML}</div>`:`<div class="l-body">${bodyHTML}</div>`;
+  const closingHTML=closing&&(tpl.id!=='memo'&&tpl.id!=='handover_vehicle')?`<p class="mt14"${isFreeLetter?` style="text-align:${alignValue('closingAlign','right')};margin-top:${gapValue('closingGap',14,50)}mm"`:''}>${esc(closing)}</p>`:'';
   const attach   = v.attach ? `<p class="mt8"><b>المرفقات:</b> ${esc(v.attach)}</p>` : '';
 
   const signatureHTML=co.signatureImg&&v._includeSignature!==false?`<img class="letter-signature-image" src="${esc(co.signatureImg)}" alt="توقيع معتمد">`:'';
@@ -451,8 +460,10 @@ function renderSheetHTML(tpl, v, opts={}){
       ? (()=>{
           const title=Object.prototype.hasOwnProperty.call(v,'signTitle')?String(v.signTitle||''):(co.signTitle||'الإدارة العامة');
           const name=Object.prototype.hasOwnProperty.call(v,'signName')?String(v.signName||''):(co.signName||'المفوض العام للشركة');
-          const block=title||name||signatureHTML?`<div class="blk">${title?`<div class="t">${esc(title)}</div>`:''}<div class="space">${signatureHTML}</div>${name?`<div class="nm">${esc(name)}</div>`:''}</div>`:'';
-          return block||stampHTML?`<div class="l-sign">${block}${stampHTML}</div>`:'';
+          const signPosition=alignValue('signAlign','right'),justify=signPosition==='left'?'flex-end':signPosition==='center'?'center':'flex-start';
+          const signWidth=gapValue('signWidth',55,160),signatureGap=gapValue('signatureGap',16,50),signGap=gapValue('signGap',12,60);
+          const block=title||name||signatureHTML?`<div class="blk" style="width:${signWidth}mm;min-width:0;text-align:center"><div class="t">${title?esc(title):''}</div><div class="space" style="height:${signatureGap}mm">${signatureHTML}</div><div class="nm">${name?esc(name):''}</div></div>`:'';
+          return block||stampHTML?`<div class="l-sign letter-free-sign" style="margin-top:${signGap}mm;justify-content:${justify}">${block}${stampHTML}</div>`:'';
         })()
       : (tpl.id==='memo')
         ? `<div class="l-sign"><div class="blk"><div class="t">${esc(co.signTitle||'')}</div><div class="space">${signatureHTML}</div><div class="nm">${esc(co.signName||'الاسم / التوقيع')}</div></div></div>`
@@ -466,10 +477,10 @@ function renderSheetHTML(tpl, v, opts={}){
       <div class="sheet-inner">
         ${metaHTML}
         ${headHTML}
-        ${toHTML}
-        ${subj? `<div class="l-subject">${english?'Subject:':'الموضوع:'} ${esc(subj)}</div>`:''}
-        <div class="l-body">${bodyHTML}</div>
-        ${(tpl.id==='memo' || tpl.id==='handover_vehicle' || !closing)? '' : `<p class="mt14">${esc(closing)}</p>`}
+        ${recipientHTML}
+        ${subjectHTML}
+        ${bodyHTMLForSheet}
+        ${closingHTML}
         ${attach}
         ${sign}
       </div>`;
@@ -558,6 +569,8 @@ function freeLetterValues(values={}, company=activeCompany()){
   if(!Object.prototype.hasOwnProperty.call(next,'closing'))next.closing='وتفضلوا بقبول فائق الاحترام والتقدير';
   if(!Object.prototype.hasOwnProperty.call(next,'signTitle'))next.signTitle=company.signTitle||'الإدارة العامة';
   if(!Object.prototype.hasOwnProperty.call(next,'signName'))next.signName=company.signName||'المفوض العام للشركة';
+  const defaults={recipientAlign:'right',recipientGap:5,subjectAlign:'right',subjectGap:6,bodyAlign:'justify',bodyIndent:8,bodyWidth:'100%',bodyGap:0,closingAlign:'right',closingGap:14,signAlign:'right',signGap:12,signWidth:55,signatureGap:16};
+  for(const [key,value] of Object.entries(defaults))if(!Object.prototype.hasOwnProperty.call(next,key))next[key]=value;
   return next;
 }
 function freshComposer(tplId){
@@ -897,6 +910,9 @@ function fieldHTML(f, val){
       </select>
     </div>`;
   }
+  if(f.type==='layout-heading'){
+    return `<div class="field span2 letter-layout-heading"><div class="hr"></div><h3>${esc(f.label)}</h3><p class="small muted">اضبط محاذاة كل جزء والمسافات وعرض كتلة التوقيع. تظهر التغييرات مباشرة في المعاينة ويمكن تعديلها قبل الحفظ.</p></div>`;
+  }
   if(f.type==='richtext'){
     return `<div class="field span2 rich-text-field"><label>${esc(f.label)}${req}</label>
       <div class="rich-editor-toolbar no-print" role="toolbar" aria-label="تنسيق نص الخطاب">
@@ -922,8 +938,9 @@ function fieldHTML(f, val){
       <select name="${f.k}">${(f.options||[]).map(o=>{const value=typeof o==='object'?o.value:o,label=typeof o==='object'?o.label:o;return `<option value="${esc(value)}" ${String(value)===String(val)?'selected':''}>${esc(label)}</option>`}).join('')}</select></div>`;
   }
   const type = f.type||'text';
+  const numericAttrs=type==='number'?`step="${Number(f.step)||1}" min="${Number.isFinite(Number(f.min))?Number(f.min):0}" max="${Number.isFinite(Number(f.max))?Number(f.max):999}" inputmode="decimal"`:'';
   return `<div class="field ${span}"><label>${esc(f.label)}${req}</label>
-    <input type="${type}" name="${f.k}" value="${esc(val)}" placeholder="${esc(f.ph||'')}" ${type==='number'?'step="any"':''}></div>`;
+    <input type="${type}" name="${f.k}" value="${esc(val)}" placeholder="${esc(f.ph||'')}" ${numericAttrs}></div>`;
 }
 
 /* ============================================================
@@ -1877,7 +1894,7 @@ function docxZip(files){
 function wordParagraph(node,ctx,format={},prefix=''){
   const runs=prefix?wordRun(prefix,format):'';
   const content=[...node.childNodes].map(child=>wordInline(child,ctx,format)).join('');
-  const align=(node.style?.textAlign||node.getAttribute?.('align')||'').toLowerCase();
+  const align=(node.style?.textAlign||node.getAttribute?.('align')||format.align||'').toLowerCase();
   const jc={right:'right',left:'left',center:'center',justify:'both'}[align];
   const ind=node.tagName==='BLOCKQUOTE'||node.classList?.contains('indent')?'<w:ind w:right="420"/>':'';
   const pPr=`<w:pPr><w:bidi/>${jc?`<w:jc w:val="${jc}"/>`:''}${ind}</w:pPr>`;
@@ -1926,21 +1943,24 @@ function wordTable(node,ctx){
   const rows=tableRows.map(row=>`<w:tr>${[...row.children].filter(cell=>cell.tagName==='TD'||cell.tagName==='TH').map(cell=>`<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>${wordParagraph(cell,ctx,cell.tagName==='TH'?{bold:true}:{})}</w:tc>`).join('')}</w:tr>`).join('');
   return `<w:tbl><w:tblPr>${borders}</w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>`;
 }
-function wordFlow(node,ctx){
+function wordFlow(node,ctx,inherited={}){
+  const flexAlign=node.classList?.contains('letter-free-sign')?({flexStart:'right','flex-start':'right','flex-end':'left',center:'center'}[node.style?.justifyContent]||''):'';
+  const align=(node.style?.textAlign||flexAlign||inherited.align||'').toLowerCase();
+  const format={...inherited,...(align?{align}:{})};
   const out=[];let inline=[];
-  const flush=()=>{if(inline.length){const fake=node.ownerDocument.createElement('p');inline.forEach(n=>fake.appendChild(n.cloneNode(true)));out.push(wordParagraph(fake,ctx));inline=[];}};
+  const flush=()=>{if(inline.length){const fake=node.ownerDocument.createElement('p');inline.forEach(n=>fake.appendChild(n.cloneNode(true)));out.push(wordParagraph(fake,ctx,format));inline=[];}};
   for(const child of [...node.childNodes]){
     if(child.nodeType===3){if(child.nodeValue?.trim())inline.push(child);continue;}
     if(child.nodeType!==1){continue;}
     const tag=child.tagName;
     if(tag==='TABLE'){flush();out.push(wordTable(child,ctx));}
-    else if(tag==='P'){flush();out.push(wordParagraph(child,ctx));}
+    else if(tag==='P'){flush();out.push(wordParagraph(child,ctx,format));}
     else if(tag==='UL'||tag==='OL'){
-      flush();let n=0;for(const li of [...child.children].filter(x=>x.tagName==='LI')){n++;out.push(wordParagraph(li,ctx,{},tag==='OL'?`${n}. `:'• '));}
+      flush();let n=0;for(const li of [...child.children].filter(x=>x.tagName==='LI')){n++;out.push(wordParagraph(li,ctx,format,tag==='OL'?`${n}. `:'• '));}
     }else if(tag==='DIV'||tag==='BLOCKQUOTE'){
       const hasBlocks=[...child.children].some(el=>['DIV','P','TABLE','UL','OL'].includes(el.tagName));
-      if(hasBlocks){flush();out.push(wordFlow(child,ctx));}
-      else {flush();out.push(wordParagraph(child,ctx));}
+      if(hasBlocks){flush();out.push(wordFlow(child,ctx,format));}
+      else {flush();out.push(wordParagraph(child,ctx,format));}
     }else inline.push(child);
   }
   flush();return out.join('');
