@@ -3765,14 +3765,18 @@ function trackerLinkInfo(trk,row){
   const claims=[...(index.byRow.get(trackerRowKey(trk.id,row.id))||[])];
   if(direct && !claims.includes(direct)) claims.push(direct);
   const doc=claims.length===1?claims[0]:null;
+  const label=(t,r)=>`${t.name||t.id} — ${r.docType||r.title||r.name||r.id}${r.regNo||r.docNo?` (${r.regNo||r.docNo})`:''}`;
   let reason='';
   if(row.groupDocId && !direct) reason='الوثيقة المشار إليها غير موجودة في الأرشيف';
-  else if(claims.length>1) reason='هذا السجل مرتبط بأكثر من وثيقة';
+  else if(claims.length>1) reason=`هذا السجل مرتبط بأكثر من وثيقة: ${claims.map(d=>d.title||d.docNo||d.id).join('، ')}`;
   else if(doc){
     const refs=index.refs.get(doc.id)||[];
-    if(refs.length>1) reason='عدة سجلات تشير إلى الوثيقة نفسها';
-    else if(doc.trackerId && doc.trackerRowId && (doc.trackerId!==trk.id || doc.trackerRowId!==row.id)) reason='الوثيقة تشير إلى سجل متابعة آخر';
-    else if(refs.some(x=>x.tracker.id!==trk.id || x.row.id!==row.id)) reason='سجل آخر يشير إلى هذه الوثيقة';
+    if(refs.length>1) reason=`الوثيقة «${doc.title||doc.docNo||doc.id}» مرتبطة بعدة سجلات: ${refs.map(x=>label(x.tracker,x.row)).join('، ')}`;
+    else if(doc.trackerId && doc.trackerRowId && (doc.trackerId!==trk.id || doc.trackerRowId!==row.id)) {
+      const target=index.rows.get(trackerRowKey(doc.trackerId,doc.trackerRowId));
+      reason=`الوثيقة «${doc.title||doc.docNo||doc.id}» تشير إلى سجل آخر${target?`: ${label(target.tracker,target.row)}`:''}`;
+    }
+    else if(refs.some(x=>x.tracker.id!==trk.id || x.row.id!==row.id)) reason=`سجل آخر يشير إلى الوثيقة «${doc.title||doc.docNo||doc.id}»`;
   }
   const result={doc,reason};
   index.info.set(row,{trackerId:trk.id,result});
@@ -3802,19 +3806,31 @@ function docLinkProblems(doc){
 function showTrackerLinkProblem(trk,row){
   const info=trackerLinkInfo(trk,row);
   const doc=(DB.groupDocs||[]).find(d=>d.id===row.groupDocId);
-  // Only detach an explicit stale row pointer when the document has a different
-  // unambiguous authoritative row, or when the referenced document is absent.
-  const canDetach=!!row.groupDocId && (!doc || (doc.trackerId && doc.trackerRowId && (doc.trackerId!==trk.id || doc.trackerRowId!==row.id) && (DB.trackers||[]).some(t=>t.id===doc.trackerId && (t.rows||[]).some(r=>r.id===doc.trackerRowId))));
+  // Let the operator detach only this row's pointer. If the document's reverse
+  // pointer targets this row too, clear that pointer in the same operation;
+  // never delete the document or alter another row.
+  const canDetach=!!row.groupDocId && (!doc || trackerRefsForDoc(doc).length>1 || (doc.trackerId && doc.trackerRowId && (doc.trackerId!==trk.id || doc.trackerRowId!==row.id) && (DB.trackers||[]).some(t=>t.id===doc.trackerId && (t.rows||[]).some(r=>r.id===doc.trackerRowId))));
   const bg=$('#modalBg');
   bg.innerHTML=`<div class="modal"><div class="modal-h"><h3>⚠ تعارض ربط الوثيقة</h3></div><div class="modal-b"><p>${esc(info.reason)}</p><p>لم تُعدّل البيانات أو المرفقات. تحقق من عنوان الوثيقة ورقمها والشركة قبل اختيار أي إجراء.</p>${canDetach?'<p>يمكن إزالة رابط هذا السجل فقط؛ ستبقى الوثيقة والسجلات الأخرى دون حذف.</p>':'<p>لا يمكن تحديد الرابط الصحيح تلقائياً بأمان. يلزم مراجعة بيانات الروابط قبل المزامنة أو الحذف.</p>'}</div><div class="modal-f">${canDetach?'<button class="btn btn-red" data-unlink-stale>إزالة رابط هذا السجل فقط</button>':''}<button class="btn" data-close>إغلاق</button></div></div>`;
   bg.classList.add('open');
   $('[data-close]',bg).onclick=()=>bg.classList.remove('open');
   const unlink=$('[data-unlink-stale]',bg);
   if(unlink) unlink.onclick=async()=>{
-    if(!confirm('إزالة رابط هذا السجل فقط دون حذف الوثيقة أو السجلات الأخرى؟'))return;
-    const previous=row.groupDocId; delete row.groupDocId; trk.updatedAt=Date.now();
-    try { await persistDoc('tracker',trk); } catch(e) { row.groupDocId=previous; return; }
-    bg.classList.remove('open'); render('trackers'); toast('تمت إزالة الرابط من هذا السجل فقط');
+    if(!confirm('إزالة رابط هذا السجل فقط؟ لن تُحذف الوثيقة أو أي سجل آخر.'))return;
+    const previous=row.groupDocId, previousDocPointer=doc?{trackerId:doc.trackerId,trackerRowId:doc.trackerRowId}:null;
+    delete row.groupDocId;
+    if(doc?.trackerId===trk.id && doc?.trackerRowId===row.id){delete doc.trackerId;delete doc.trackerRowId;}
+    trk.updatedAt=Date.now(); if(doc)doc.updatedAt=Date.now();
+    try {
+      await persistDoc('tracker',trk);
+      if(doc) await persistDoc('group_doc',doc);
+    } catch(e) {
+      row.groupDocId=previous;
+      if(doc&&previousDocPointer){doc.trackerId=previousDocPointer.trackerId;doc.trackerRowId=previousDocPointer.trackerRowId;}
+      try { await persistDoc('tracker',trk); if(doc) await persistDoc('group_doc',doc); } catch(rollbackError) { console.error('Rollback du lien impossible',rollbackError); }
+      return;
+    }
+    bg.classList.remove('open'); render('trackers'); toast('أزيل رابط هذا السجل فقط؛ بقيت الوثيقة والسجلات الأخرى كما هي');
   };
 }
 function companyIdFromTrackerRow(trk,row,fallback='all'){
