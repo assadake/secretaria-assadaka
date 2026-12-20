@@ -276,7 +276,7 @@ function ensureGroupDefaultsOn(db) {
       d.companyId = sc.includes('all') ? 'all'
         : (sc.includes('aisbm') ? 'aisbm' : 'ais');
     }
-    d.companyId = ['all','ais','aisbm'].includes(d.companyId) ? d.companyId : 'all';
+    if (!d.companyId) d.companyId = 'all';
   });
   let seededNow = false;
   if (!db.settings.groupSeededV1 && db.trackers.length === 0 && db.groupDocs.length === 0) {
@@ -1198,6 +1198,7 @@ function companyIdFromTrackerRow(trk,row,fallback='all'){
   if(explicit==='aisbm'||explicit==='aisbm_legacy') return 'aisbm';
   if(explicit==='ais') return 'ais';
   if(explicit==='all') return 'all';
+  if ((DB.companies||[]).some(c=>c.id===explicit)) return explicit;
   const value=String(row.company||row.location||row.site||'');
   if(/AIS\s*-\s*BM|AIS-BM/i.test(value)) return 'aisbm';
   if(/\bAIS\b|الأغذية|المشروبات/i.test(value)&&!/المجموعة المشتركة|مشترك/i.test(value)) return 'ais';
@@ -1219,7 +1220,7 @@ function docToTrackerRow(trk,doc,existingRow){
   (trk.columns||[]).forEach(c=>{if(row[c.k]===undefined)row[c.k]='';});
   Object.entries(map).forEach(([docKey,rowKey])=>{row[rowKey]=String(doc[docKey]||'');});
   row.__notes=String(doc.notes||'');
-  row.__companyFilterId=existingRow?.__companyFilterId==='aisbm_legacy'&&doc.companyId==='aisbm'?'aisbm_legacy':(doc.companyId==='aisbm'?'aisbm':(doc.companyId==='ais'?'ais':'all'));
+  row.__companyFilterId=existingRow?.__companyFilterId==='aisbm_legacy'&&doc.companyId==='aisbm'?'aisbm_legacy':(doc.companyId||'all');
   const companyCol=(trk.columns||[]).find(c=>c.k==='company');
   if(companyCol?.type==='select'){
     const options=companyCol.options||[];
@@ -1286,8 +1287,7 @@ function viewGroupDocs() {
       </div>
       <select id="gdocScope" style="border:1px solid #dbe2ee;border-radius:10px;padding:8px 11px;font-size:13.5px;background:#fff">
         <option value="all" ${groupDocUI.scope === 'all' ? 'selected' : ''}>كل الشركات</option>
-        <option value="ais" ${groupDocUI.scope === 'ais' ? 'selected' : ''}>AIS — الأغذية والمشروبات</option>
-        <option value="aisbm" ${groupDocUI.scope === 'aisbm' ? 'selected' : ''}>AIS-BM — مواد البناء</option>
+        ${(DB.companies || []).map(c => `<option value="${esc(c.id)}" ${groupDocUI.scope === c.id ? 'selected' : ''}>${esc(c.short)} — ${esc(c.code)}</option>`).join('')}
       </select>
     </div>
     <div class="filter-pills">
@@ -1408,7 +1408,7 @@ function groupDocModal(existing, trackerContext=null) {
   const source=trackerContext?.tracker&&trackerContext?.row?trackerToDocFields(trackerContext.tracker,trackerContext.row,existing||{}):{};
   const d = existing ? JSON.parse(JSON.stringify(existing)) : {
     id: '',title:source.title||'',category:source.category||'legal',docNo:source.docNo||'',
-    companyId:source.companyId||(DB.settings&&DB.settings.activeCompany)||'ais',
+    companyId:source.companyId||(groupDocUI.scope!=='all'?groupDocUI.scope:'')||(DB.settings&&DB.settings.activeCompany)||'ais',
     authority:source.authority||'',issueDate:source.issueDate||todayISO(),expiryDate:source.expiryDate||'',
     notes:source.notes||trackerContext?.row?.__notes||'',externalUrl:'',fileName:'',fileType:'',fileData:'',
   };
@@ -1551,7 +1551,7 @@ function groupDocModal(existing, trackerContext=null) {
     const companyId=(fd.companyId||'all').trim();
     const rec={
       id:existing?existing.id:recordId,title:fd.title.trim(),category:fd.category,docNo:(fd.docNo||'').trim(),
-      companyId:['all','ais','aisbm'].includes(companyId)?companyId:'all',authority:(fd.authority||'').trim(),
+      companyId,authority:(fd.authority||'').trim(),
       issueDate:fd.issueDate||'',expiryDate:fd.expiryDate||'',notes:(fd.notes||'').trim(),externalUrl:(fd.externalUrl||'').trim(),
       fileName:d.fileName||'',fileType:d.fileType||'',fileData:d.fileData||'',
       createdAt:existing?(existing.createdAt||Date.now()):Date.now(),updatedAt:Date.now(),
