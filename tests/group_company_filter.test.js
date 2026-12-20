@@ -30,3 +30,5 @@ assert.equal(run('DB.settings.activeCompany'),'ais');
 assert.equal(run("docToTrackerRow({columns:[]},{companyId:'third'},{}).__companyFilterId"),'third');
 assert.equal(run("companyIdFromTrackerRow({}, {__companyFilterId:'third'})"),'third');
 console.log('Group company filter tests passed');
+run("DB.trackers=[{id:'t',name:'T',rows:[{id:'r',groupDocId:'b'}]}];groupDocUI.scope='all';groupDocUI.tracker='t'");
+assert.equal(run("filteredGroupDocs().map(d=>d.id).join(',')"),'b');

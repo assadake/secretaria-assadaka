@@ -41,7 +41,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(APP_DIR, 'config.json')
-APP_VERSION = '1.8.2'
+APP_VERSION = '1.8.3'
 
 # ---- mise à jour de l'application (depuis l'interface locale) ----
 UPDATE_ALLOWED = {'index.html', 'secretariat.html', 'server.py'}
@@ -142,6 +142,15 @@ LISTED_KINDS = DOC_KINDS
 
 def _new_doc_id():
     return base64.urlsafe_b64encode(os.urandom(9)).decode('ascii').rstrip('=')
+
+
+def _validate_linked_creation(tracker_id, row, doc):
+    if not isinstance(tracker_id, str) or not tracker_id or not isinstance(row, dict) or not isinstance(doc, dict):
+        raise ValueError('invalid linked record')
+    if not isinstance(row.get('id'), str) or not row['id'] or not isinstance(doc.get('id'), str) or not doc['id']:
+        raise ValueError('missing record id')
+    if row.get('groupDocId') != doc['id'] or doc.get('trackerId') != tracker_id or doc.get('trackerRowId') != row['id']:
+        raise ValueError('inconsistent linked record')
 
 
 def _empty_state():
@@ -441,6 +450,74 @@ class PostgresStore:
             return data, rev
         return self._run(_op)
 
+    def create_linked_row(self, tracker_id, row, doc):
+        _validate_linked_creation(tracker_id, row, doc)
+        def _op(cur):
+            cur.execute("SELECT json FROM secretariat.docs WHERE kind='tracker' AND id=%s FOR UPDATE", (tracker_id,))
+            result = cur.fetchone()
+            if not result:
+                raise ValueError('tracker not found')
+            tracker = json.loads(result[0])
+            cur.execute("SELECT json FROM secretariat.docs WHERE kind='group_doc' AND id=%s", (doc['id'],))
+            prior = cur.fetchone()
+            prior_row = next((r for r in tracker.get('rows', []) if r.get('id') == row['id']), None)
+            if prior or prior_row:
+                if prior and prior_row == row and json.loads(prior[0]) == doc:
+                    cur.execute("SELECT v FROM secretariat.meta WHERE k='rev'")
+                    revision = cur.fetchone()
+                    return tracker, int(revision[0]) if revision else 0
+                raise ValueError('record already exists')
+            tracker.setdefault('rows', []).append(row)
+            tracker['updatedAt'] = int(time.time() * 1000)
+            now = int(time.time())
+            cur.execute("UPDATE secretariat.docs SET json=%s, updated_at=%s WHERE kind='tracker' AND id=%s", (json.dumps(tracker, ensure_ascii=False), now, tracker_id))
+            cur.execute("INSERT INTO secretariat.docs(kind,id,json,updated_at) VALUES('group_doc',%s,%s,%s)", (doc['id'],json.dumps(doc, ensure_ascii=False),now))
+            return tracker, self._bump(cur)
+        return self._run(_op)
+
+    def update_linked_row(self, tracker_id, row, doc, expected_row, expected_updated):
+        _validate_linked_creation(tracker_id, row, doc)
+        def _op(cur):
+            cur.execute("SELECT json FROM secretariat.docs WHERE kind='tracker' AND id=%s FOR UPDATE", (tracker_id,))
+            tr = cur.fetchone()
+            cur.execute("SELECT json FROM secretariat.docs WHERE kind='group_doc' AND id=%s FOR UPDATE", (doc['id'],))
+            dr = cur.fetchone()
+            if not tr or not dr:
+                raise ValueError('linked record not found')
+            tracker, previous = json.loads(tr[0]), json.loads(dr[0])
+            rows=tracker.get('rows', [])
+            index=next((i for i, r in enumerate(rows) if r.get('id') == row['id']), -1)
+            if index < 0 or rows[index] != expected_row or previous.get('updatedAt') != expected_updated or previous.get('trackerId') != tracker_id or previous.get('trackerRowId') != row['id']:
+                raise ValueError('linked record changed; reload required')
+            rows[index]=row
+            tracker['updatedAt']=int(time.time()*1000)
+            now=int(time.time())
+            cur.execute("UPDATE secretariat.docs SET json=%s,updated_at=%s WHERE kind='tracker' AND id=%s", (json.dumps(tracker,ensure_ascii=False),now,tracker_id))
+            cur.execute("UPDATE secretariat.docs SET json=%s,updated_at=%s WHERE kind='group_doc' AND id=%s", (json.dumps(doc,ensure_ascii=False),now,doc['id']))
+            return tracker,self._bump(cur)
+        return self._run(_op)
+
+    def delete_linked_row(self, tracker_id, row, doc, expected_updated):
+        _validate_linked_creation(tracker_id, row, doc)
+        def _op(cur):
+            cur.execute("SELECT json FROM secretariat.docs WHERE kind='tracker' AND id=%s FOR UPDATE", (tracker_id,))
+            tr=cur.fetchone()
+            cur.execute("SELECT json FROM secretariat.docs WHERE kind='group_doc' AND id=%s FOR UPDATE", (doc['id'],))
+            dr=cur.fetchone()
+            if not tr or not dr:
+                raise ValueError('linked record not found')
+            tracker,previous=json.loads(tr[0]),json.loads(dr[0])
+            rows=tracker.get('rows', [])
+            index=next((i for i,r in enumerate(rows) if r.get('id')==row['id']), -1)
+            if index < 0 or rows[index] != row or previous.get('updatedAt') != expected_updated or previous.get('trackerId') != tracker_id or previous.get('trackerRowId') != row['id']:
+                raise ValueError('linked record changed; reload required')
+            rows.pop(index)
+            tracker['updatedAt']=int(time.time()*1000)
+            cur.execute("UPDATE secretariat.docs SET json=%s,updated_at=%s WHERE kind='tracker' AND id=%s", (json.dumps(tracker,ensure_ascii=False),int(time.time()),tracker_id))
+            cur.execute("DELETE FROM secretariat.docs WHERE kind='group_doc' AND id=%s", (doc['id'],))
+            return tracker,self._bump(cur)
+        return self._run(_op)
+
     def delete(self, kind, doc_id):
         def _op(cur):
             cur.execute("DELETE FROM secretariat.docs WHERE kind = %s AND id = %s", (kind, doc_id))
@@ -671,6 +748,95 @@ class SQLiteStore:
                 rev = self._bump(con)
                 con.commit()
                 return data, rev
+            finally:
+                con.close()
+
+    def create_linked_row(self, tracker_id, row, doc):
+        _validate_linked_creation(tracker_id, row, doc)
+        with self.lock:
+            con = self.connect()
+            try:
+                con.execute('BEGIN IMMEDIATE')
+                result = con.execute("SELECT json FROM docs WHERE kind='tracker' AND id=?", (tracker_id,)).fetchone()
+                if not result:
+                    raise ValueError('tracker not found')
+                tracker = json.loads(result['json'])
+                prior=con.execute("SELECT json FROM docs WHERE kind='group_doc' AND id=?", (doc['id'],)).fetchone()
+                prior_row=next((r for r in tracker.get('rows', []) if r.get('id') == row['id']), None)
+                if prior or prior_row:
+                    if prior and prior_row == row and json.loads(prior['json']) == doc:
+                        revision=con.execute("SELECT v FROM meta WHERE k='rev'").fetchone()
+                        con.commit()
+                        return tracker, int(revision['v']) if revision else 0
+                    raise ValueError('record already exists')
+                tracker.setdefault('rows', []).append(row)
+                tracker['updatedAt'] = int(time.time() * 1000)
+                now = int(time.time())
+                con.execute("UPDATE docs SET json=?,updated_at=? WHERE kind='tracker' AND id=?", (json.dumps(tracker,ensure_ascii=False),now,tracker_id))
+                con.execute("INSERT INTO docs(kind,id,json,updated_at) VALUES('group_doc',?,?,?)", (doc['id'],json.dumps(doc,ensure_ascii=False),now))
+                rev = self._bump(con)
+                con.commit()
+                return tracker,rev
+            except Exception:
+                con.rollback()
+                raise
+            finally:
+                con.close()
+
+    def update_linked_row(self, tracker_id, row, doc, expected_row, expected_updated):
+        _validate_linked_creation(tracker_id, row, doc)
+        with self.lock:
+            con=self.connect()
+            try:
+                con.execute('BEGIN IMMEDIATE')
+                tr=con.execute("SELECT json FROM docs WHERE kind='tracker' AND id=?", (tracker_id,)).fetchone()
+                dr=con.execute("SELECT json FROM docs WHERE kind='group_doc' AND id=?", (doc['id'],)).fetchone()
+                if not tr or not dr:
+                    raise ValueError('linked record not found')
+                tracker,previous=json.loads(tr['json']),json.loads(dr['json'])
+                rows=tracker.get('rows', [])
+                index=next((i for i,r in enumerate(rows) if r.get('id')==row['id']), -1)
+                if index < 0 or rows[index] != expected_row or previous.get('updatedAt') != expected_updated or previous.get('trackerId') != tracker_id or previous.get('trackerRowId') != row['id']:
+                    raise ValueError('linked record changed; reload required')
+                rows[index]=row
+                tracker['updatedAt']=int(time.time()*1000)
+                now=int(time.time())
+                con.execute("UPDATE docs SET json=?,updated_at=? WHERE kind='tracker' AND id=?", (json.dumps(tracker,ensure_ascii=False),now,tracker_id))
+                con.execute("UPDATE docs SET json=?,updated_at=? WHERE kind='group_doc' AND id=?", (json.dumps(doc,ensure_ascii=False),now,doc['id']))
+                rev=self._bump(con)
+                con.commit()
+                return tracker,rev
+            except Exception:
+                con.rollback()
+                raise
+            finally:
+                con.close()
+
+    def delete_linked_row(self, tracker_id, row, doc, expected_updated):
+        _validate_linked_creation(tracker_id, row, doc)
+        with self.lock:
+            con=self.connect()
+            try:
+                con.execute('BEGIN IMMEDIATE')
+                tr=con.execute("SELECT json FROM docs WHERE kind='tracker' AND id=?", (tracker_id,)).fetchone()
+                dr=con.execute("SELECT json FROM docs WHERE kind='group_doc' AND id=?", (doc['id'],)).fetchone()
+                if not tr or not dr:
+                    raise ValueError('linked record not found')
+                tracker,previous=json.loads(tr['json']),json.loads(dr['json'])
+                rows=tracker.get('rows', [])
+                index=next((i for i,r in enumerate(rows) if r.get('id')==row['id']), -1)
+                if index < 0 or rows[index] != row or previous.get('updatedAt') != expected_updated or previous.get('trackerId') != tracker_id or previous.get('trackerRowId') != row['id']:
+                    raise ValueError('linked record changed; reload required')
+                rows.pop(index)
+                tracker['updatedAt']=int(time.time()*1000)
+                con.execute("UPDATE docs SET json=?,updated_at=? WHERE kind='tracker' AND id=?", (json.dumps(tracker,ensure_ascii=False),int(time.time()),tracker_id))
+                con.execute("DELETE FROM docs WHERE kind='group_doc' AND id=?", (doc['id'],))
+                rev=self._bump(con)
+                con.commit()
+                return tracker,rev
+            except Exception:
+                con.rollback()
+                raise
             finally:
                 con.close()
 
@@ -1233,6 +1399,30 @@ class Handler(SimpleHTTPRequestHandler):
             # large base64 attachments; retain the full response for old clients.
             result = {'id': obj['id']} if data.get('minimal') is True else obj
             return self._json({'ok': True, 'data': result, 'rev': rev})
+
+        if path == '/api/tracker-row/create':
+            data = self._read_json()
+            try:
+                tracker, rev = STORE.create_linked_row(data.get('trackerId'), data.get('row'), data.get('doc'))
+            except ValueError as e:
+                return self._json({'error': str(e)}, 409)
+            return self._json({'ok': True, 'tracker': tracker, 'rev': rev})
+
+        if path == '/api/tracker-row/update-linked':
+            data = self._read_json()
+            try:
+                tracker, rev = STORE.update_linked_row(data.get('trackerId'), data.get('row'), data.get('doc'), data.get('expectedRow'), data.get('expectedUpdatedAt'))
+            except ValueError as e:
+                return self._json({'error': str(e)}, 409)
+            return self._json({'ok': True, 'tracker': tracker, 'rev': rev})
+
+        if path == '/api/tracker-row/delete-linked':
+            data = self._read_json()
+            try:
+                tracker, rev = STORE.delete_linked_row(data.get('trackerId'), data.get('row'), data.get('doc'), data.get('expectedUpdatedAt'))
+            except ValueError as e:
+                return self._json({'error': str(e)}, 409)
+            return self._json({'ok': True, 'tracker': tracker, 'rev': rev})
 
         if path == '/api/doc/delete':
             data = self._read_json()

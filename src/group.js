@@ -262,6 +262,7 @@ let trackerUI = {
 let groupDocUI = {
   cat: 'all',
   scope: 'all',
+  tracker: 'all',
   q: '',
 };
 
@@ -441,24 +442,60 @@ function renderSheetDualFooterHTML() {
 }
 
 /* ---------- ترويسة الشركة (الشعار + الترويسة) للطباعة الرسمية ---------- */
+// Report headers use the selected company's own configured stationery. A
+// custom company without a header is shown by name rather than another firm's logo.
+function companyReportHeaderImage(company){
+  if(!company) return '';
+  const stationery=typeof activeStationery==='function' && (DB.companies||[]).includes(company) ? activeStationery(company) : null;
+  if(stationery?.mode==='fullpage') return '';
+  if(stationery?.headerImg) return stationery.headerImg;
+  if(company.headerImg) return company.headerImg;
+  if(company.id==='ais') return ASSETS.header || '';
+  if(company.id==='aisbm') return ASSETS.bmHeader || '';
+  return '';
+}
 function renderCompanyHeaderHTML(company, opts = {}) {
-  company = company || activeCompany();
-  const title = opts.title || company.short;
-  const subtitle = opts.subtitle || company.name;
+  const title = opts.title || company?.short || 'تقرير';
+  const subtitle = opts.subtitle ?? company?.name ?? '';
   const metaLine = opts.metaLine || '';
-  const lay = company.layout || 'ais';
-  const isBM = lay === 'aisbm';
-  /* الصورة (الشعار) داخل الترويسة: صورة الترويسة الرسمية للشركة */
-  const headerImg = isBM ? ASSETS.bmHeader : ASSETS.header;
+  const img = companyReportHeaderImage(company);
+  const name=company?.short||company?.name||'شركة غير معروفة';
   return `
     <div class="dual-header" style="padding:10px 16px 14px">
-      <img src="${headerImg}" alt="" style="width:100%;max-height:108px;object-fit:contain;display:block;margin-bottom:8px">
+      ${img ? `<img src="${esc(img)}" alt="${esc(name)}" style="width:100%;max-height:108px;object-fit:contain;display:block;margin-bottom:8px">` : `<div class="report-company-no-image">${esc(name)} — لا توجد ترويسة مهيأة</div>`}
       <div class="dual-center">
         <h2>${esc(title)}</h2>
         ${subtitle ? `<div class="sub">${esc(subtitle)}</div>` : ''}
         ${metaLine ? `<div class="meta-line">${esc(metaLine)}</div>` : ''}
       </div>
     </div>`;
+}
+function renderAllCompaniesHeaderHTML(opts={}){
+  const companies=DB.companies||[];
+  const logos=companies.map(c=>{
+    const image=companyReportHeaderImage(c), name=c.short||c.name||c.id;
+    return `<div class="report-company-logo">${image?`<img src="${esc(image)}" alt="${esc(name)}">`:`<span class="report-no-logo">لا توجد ترويسة مهيأة</span>`}<span>${esc(name)}</span></div>`;
+  }).join('');
+  return `<div class="dual-header report-all-companies"><div class="report-company-logos">${logos || '<span>لا توجد شركات مهيأة</span>'}</div><div class="dual-center"><h2>${esc(opts.title||'تقرير جميع الشركات')}</h2>${opts.subtitle?`<div class="sub">${esc(opts.subtitle)}</div>`:''}${opts.metaLine?`<div class="meta-line">${esc(opts.metaLine)}</div>`:''}</div></div>`;
+}
+function companyForTrackerFilter(filter){
+  if(!filter || filter==='all') return null;
+  const company=(DB.companies||[]).find(c=>c.id===filter);
+  if(company) return company;
+  if(filter==='aisbm_legacy') return (DB.companies||[]).find(c=>c.id==='aisbm')||null;
+  return null;
+}
+function renderTrackerHeaderHTML(trk,metaLine){
+  const title=trk.title||trk.name, filter=trackerUI.companyFilter||'all';
+  const template=DEFAULT_TRACKERS.find(t=>t.id===trk.id);
+  const detail=trk.subtitle && trk.subtitle!==template?.subtitle ? trk.subtitle : '';
+  // A tracker subtitle may name a different company; the selected filter is
+  // the authoritative company identity for the report.
+  if(filter==='all') return renderAllCompaniesHeaderHTML({title,subtitle:['جميع الشركات',detail].filter(Boolean).join(' — '),metaLine});
+  const company=companyForTrackerFilter(filter);
+  const filterLabel=trackerCompanyFilters().find(c=>c.id===filter)?.label;
+  const label=filter==='aisbm_legacy' ? (filterLabel||company?.short||filter) : (company?.short||filterLabel||filter);
+  return renderCompanyHeaderHTML(company||{short:label},{title,subtitle:[label,detail].filter(Boolean).join(' — '),metaLine});
 }
 
 /* ============================================================
@@ -628,13 +665,7 @@ function renderTrackerContent() {
           <input type="checkbox" id="trkPrintColors" ${trackerUI.printColors ? 'checked' : ''}>
           تلوين التواريخ القريبة عند الطباعة
         </label>
-        <div class="flex" style="gap:6px;align-items:center">
-          <span class="muted small">الترويسة:</span>
-          <select id="trkHeaderMode" style="border:1px solid #dbe2ee;border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:700">
-            <option value="ais" ${(trk.headerMode || 'ais') === 'ais' ? 'selected' : ''}>ترويسة AIS — المشروبات والأغذية</option>
-            <option value="aisbm" ${trk.headerMode === 'aisbm' ? 'selected' : ''}>ترويسة AIS-BM — مواد البناء</option>
-          </select>
-        </div>
+
       </div>
 
       <div class="flex flex-wrap" style="gap:7px">
@@ -650,12 +681,7 @@ function renderTrackerContent() {
   <!-- الورقة النموذجية الحية بترويسة الشركة -->
   <div class="exemplar-sheet">
     <div class="no-print small muted" style="padding:10px 16px">سجلات المتابعة قد تكون مستقلة عن الأرشيف؛ وجود سجل لا يعني وجود ملف مرفق. قد تحتوي الأرشيفات القديمة على بيانات نموذجية أُضيفت عند التهيئة؛ يرجى التحقق منها. الحالة المكتوبة يدوياً لا تتغير تلقائياً حسب تاريخ الانتهاء.</div>
-    ${renderDualHeaderHTML({
-      title: trk.title || trk.name,
-      subtitle: trk.subtitle || '',
-      mode: trk.headerMode || 'ais',
-      metaLine: `تاريخ البيان: ${todayISO()}  •  عدد السجلات المعروضة: ${rows.length} من ${st.total}`,
-    })}
+    ${renderTrackerHeaderHTML(trk, `تاريخ البيان: ${todayISO()}  •  عدد السجلات المعروضة: ${rows.length} من ${st.total}`)}
 
     ${rows.length ? `
     <div class="ex-table-wrap">
@@ -729,15 +755,6 @@ function bindTrackers() {
   const pc = $('#trkPrintColors');
   if (pc) pc.onchange = () => { trackerUI.printColors = pc.checked; };
 
-  const hm = $('#trkHeaderMode');
-  if (hm) hm.onchange = async () => {
-    trk.headerMode = hm.value;
-    trk.updatedAt = Date.now();
-    await persistDoc('tracker', trk);
-    render('trackers');
-    toast('تم تحديث ترويسة الجدول');
-  };
-
   const addBtn = $('[data-row-add]');
   if (addBtn) addBtn.onclick = () => trackerRowModal(trk, null);
 
@@ -767,6 +784,10 @@ function bindTrackers() {
     if (trackerLinkInfo(trk,row).reason) return showTrackerLinkProblem(trk,row);
     const linkedDoc=trackerDocForRow(trk,row);
     if (!confirm(linkedDoc?'حذف هذا السجل وملف الوثيقة المرتبط به؟':'حذف هذا السطر من الجدول؟')) return;
+    if(linkedDoc?.trackingRequired){
+      try {await persistLinkedDelete(trk,row,linkedDoc);} catch(e){toast('تعذّر حذف السجل والوثيقة معاً — أعد تحميل الأرشيف','err');return;}
+      render('trackers'); toast('تم حذف السجل والوثيقة معاً'); return;
+    }
     trk.rows = (trk.rows || []).filter(x => x.id !== row.id);
     if(linkedDoc){DB.groupDocs=(DB.groupDocs||[]).filter(d=>d.id!==linkedDoc.id);await persistDelete('group_doc',linkedDoc.id);}
     trk.updatedAt = Date.now();
@@ -827,9 +848,85 @@ function bindTrackers() {
   if (newBtn) newBtn.onclick = () => trackerConfigModal(null, true);
 }
 
+// Create both records atomically on the shared server; do not modify the
+// in-memory archive until the server confirms the transaction.
+const LINKED_INFLIGHT = new Set();
+async function persistNewLinkedRow(trk,row,doc){
+  if(LINKED_INFLIGHT.has(doc.id)) throw new Error('save already in progress');
+  LINKED_INFLIGHT.add(doc.id);
+  try {
+  row.groupDocId=doc.id;
+  doc.trackerId=trk.id; doc.trackerRowId=row.id; doc.trackingRequired=true;
+  if(!API_ON){
+    if(!storageOK) throw new Error('local storage unavailable');
+    const next=structuredClone(DB), target=next.trackers.find(t=>t.id===trk.id);
+    if(!target) throw new Error('tracker not found');
+    target.rows=target.rows||[]; target.rows.push(row); target.updatedAt=Date.now();
+    next.groupDocs=next.groupDocs||[]; next.groupDocs.unshift(doc);
+    localStorage.setItem(STORE_KEY,JSON.stringify(next)); DB=next;
+    return;
+  }
+  const result=await apiFetch('POST','api/tracker-row/create',{trackerId:trk.id,row,doc});
+  if(result?.__status===401){onAuthLost();throw new Error('authentication required');}
+  if(!result?.ok || !result.tracker) throw new Error('linked record save failed');
+  const idx=(DB.trackers||[]).findIndex(t=>t.id===trk.id);
+  if(idx>=0) DB.trackers[idx]=result.tracker;
+  DB.groupDocs=DB.groupDocs||[]; DB.groupDocs.unshift(doc);
+  recordServerWrite(result.rev);
+  } finally { LINKED_INFLIGHT.delete(doc.id); }
+}
+
+async function persistLinkedUpdate(trk,oldRow,row,oldDoc,doc){
+  if(LINKED_INFLIGHT.has(doc.id)) throw new Error('save already in progress');
+  LINKED_INFLIGHT.add(doc.id);
+  try {
+  if(!API_ON){
+    if(!storageOK) throw new Error('local storage unavailable');
+    const next=structuredClone(DB), target=next.trackers.find(t=>t.id===trk.id);
+    const ri=target?.rows?.findIndex(r=>r.id===row.id)??-1, di=next.groupDocs.findIndex(d=>d.id===doc.id);
+    if(ri<0 || di<0) throw new Error('linked record not found');
+    target.rows[ri]=row; target.updatedAt=Date.now(); next.groupDocs[di]=doc;
+    localStorage.setItem(STORE_KEY,JSON.stringify(next)); DB=next; return;
+  }
+  const result=await apiFetch('POST','api/tracker-row/update-linked',{
+    trackerId:trk.id,row,doc,expectedRow:oldRow,expectedUpdatedAt:oldDoc.updatedAt??null
+  });
+  if(result?.__status===401){onAuthLost();throw new Error('authentication required');}
+  if(!result?.ok || !result.tracker) throw new Error('linked record update failed');
+  const ti=DB.trackers.findIndex(t=>t.id===trk.id);
+  if(ti>=0) DB.trackers[ti]=result.tracker;
+  const di=DB.groupDocs.findIndex(d=>d.id===doc.id);
+  if(di>=0) DB.groupDocs[di]=doc;
+  recordServerWrite(result.rev);
+  } finally { LINKED_INFLIGHT.delete(doc.id); }
+}
+
+async function persistLinkedDelete(trk,row,doc){
+  if(LINKED_INFLIGHT.has(doc.id)) throw new Error('save already in progress');
+  LINKED_INFLIGHT.add(doc.id);
+  try {
+  if(!API_ON){
+    if(!storageOK) throw new Error('local storage unavailable');
+    const next=structuredClone(DB), target=next.trackers.find(t=>t.id===trk.id);
+    if(!target || !target.rows.some(r=>r.id===row.id) || !next.groupDocs.some(d=>d.id===doc.id)) throw new Error('linked record not found');
+    target.rows=target.rows.filter(r=>r.id!==row.id);
+    next.groupDocs=next.groupDocs.filter(d=>d.id!==doc.id);
+    localStorage.setItem(STORE_KEY,JSON.stringify(next)); DB=next; return;
+  }
+  const ref={id:doc.id,trackerId:doc.trackerId,trackerRowId:doc.trackerRowId};
+  const result=await apiFetch('POST','api/tracker-row/delete-linked',{trackerId:trk.id,row,doc:ref,expectedUpdatedAt:doc.updatedAt??null});
+  if(result?.__status===401){onAuthLost();throw new Error('authentication required');}
+  if(!result?.ok || !result.tracker) throw new Error('linked record deletion failed');
+  const ti=DB.trackers.findIndex(t=>t.id===trk.id);
+  if(ti>=0) DB.trackers[ti]=result.tracker;
+  DB.groupDocs=DB.groupDocs.filter(d=>d.id!==doc.id); recordServerWrite(result.rev);
+  } finally { LINKED_INFLIGHT.delete(doc.id); }
+}
+
 /* ---------- نافذة إضافة / تعديل سطر في جدول المتابعة ---------- */
 function trackerRowModal(trk, existingRow) {
   const r = existingRow || {};
+  const newRowId='r-'+uid(), newDocId='gd_'+uid(), draftTime=Date.now();
   const selectedCompany=existingRow?trackerCompanyFilterForRow(trk,existingRow):(trackerUI.companyFilter!=='all'?trackerUI.companyFilter:(DB.settings.activeCompany==='aisbm'?'aisbm':'ais'));
   const bg = $('#modalBg');
   bg.innerHTML = `
@@ -887,12 +984,23 @@ function trackerRowModal(trk, existingRow) {
       return;
     }
     let savedRow;
-    if (existingRow) {
-      Object.assign(existingRow, fd); savedRow=existingRow;
-    } else {
-      trk.rows = trk.rows || [];
-      savedRow={ id: 'r-' + uid(), ...fd }; trk.rows.push(savedRow);
+    if (!existingRow) {
+      savedRow={ id:newRowId, ...fd };
+      const doc={id:newDocId,...trackerToDocFields(trk,savedRow,{}),fileName:'',fileType:'',fileData:'',externalUrl:'',createdAt:draftTime,updatedAt:draftTime};
+      try { await persistNewLinkedRow(trk,savedRow,doc); }
+      catch(e){ toast('تعذّر حفظ السجل والوثيقة معاً — يرجى المحاولة مجدداً','err'); return; }
+      bg.classList.remove('open'); render('trackers');
+      toast('تم حفظ السجل وإنشاء بطاقة الوثيقة دون مرفق'); return;
     }
+    const currentDoc=trackerDocForRow(trk,existingRow);
+    if(currentDoc?.trackingRequired){
+      const row={...existingRow,...fd};
+      const doc={...currentDoc,...trackerToDocFields(trk,row,currentDoc),updatedAt:Math.max(Date.now(),Number(currentDoc.updatedAt||0)+1)};
+      try {await persistLinkedUpdate(trk,existingRow,row,currentDoc,doc);}
+      catch(e){toast('تعذّر تحديث السجل والوثيقة — أعد تحميل الأرشيف ثم حاول مجدداً','err');return;}
+      bg.classList.remove('open'); render('trackers'); toast('تم تحديث السجل والوثيقة معاً'); return;
+    }
+    Object.assign(existingRow, fd); savedRow=existingRow;
     const linkedDoc=trackerDocForRow(trk,savedRow);
     if(linkedDoc){
       Object.assign(linkedDoc,trackerToDocFields(trk,savedRow,linkedDoc),{updatedAt:Date.now()});
@@ -942,14 +1050,8 @@ function trackerConfigModal(trk, isNew) {
               <input id="tcName" value="${esc(base.name)}" placeholder="مثال: متابعة المولدات والوقود">
             </div>
             <div class="field">
-              <label>الأيقونة + الترويسة المعتمدة</label>
-              <div class="flex" style="gap:6px">
-                <input id="tcIcon" value="${esc(base.icon || '📊')}" style="width:62px;text-align:center">
-                <select id="tcMode" style="flex:1">
-                  <option value="ais" ${base.headerMode !== 'aisbm' ? 'selected' : ''}>ترويسة AIS — المشروبات والأغذية</option>
-                  <option value="aisbm" ${base.headerMode === 'aisbm' ? 'selected' : ''}>ترويسة مواد البناء AIS-BM</option>
-                </select>
-              </div>
+              <label>الأيقونة</label>
+              <input id="tcIcon" value="${esc(base.icon || '📊')}" style="width:62px;text-align:center">
             </div>
             <div class="field span2">
               <label>العنوان الرسمي المطبوع أعلى الجدول</label>
@@ -999,7 +1101,6 @@ function trackerConfigModal(trk, isNew) {
     const syncDraft = () => {
       base.name = $('#tcName').value.trim();
       base.icon = $('#tcIcon').value.trim() || '📊';
-      base.headerMode = $('#tcMode').value;
       base.title = $('#tcTitle').value.trim() || base.name;
       base.subtitle = $('#tcSub').value.trim();
       base.columns.forEach((c, i) => {
@@ -1037,6 +1138,7 @@ function trackerConfigModal(trk, isNew) {
       if (!confirm(`سيتم حذف جدول «${base.name}» بجميع سجلاته. هل أنت متأكد؟`)) return;
       if ((DB.trackers||[]).find(t=>t.id===base.id)?.rows?.some(r=>trackerLinkInfo(base,r).reason)) { toast('يوجد تعارض في روابط الجدول — راجعه قبل الحذف','err'); return; }
       const linkedDocs=(DB.groupDocs||[]).filter(d=>d.trackerId===base.id || (base.rows||[]).some(r=>r.groupDocId===d.id));
+      if(linkedDocs.some(d=>d.trackingRequired)){toast('احذف سجلات الجدول المرتبطة أولاً لضمان اتساق الأرشيف','err');return;}
       if(linkedDocs.some(d=>docLinkProblems(d))) { toast('يوجد تعارض في روابط الوثائق — راجعه قبل حذف الجدول','err'); return; }
       DB.groupDocs=(DB.groupDocs||[]).filter(d=>!linkedDocs.includes(d));
       for(const doc of linkedDocs) await persistDelete('group_doc',doc.id);
@@ -1101,12 +1203,7 @@ function printTrackerSheet(trk, orientation = 'portrait') {
 
   const html = `
     <div class="report-print">
-      ${renderDualHeaderHTML({
-        title: trk.title || trk.name,
-        subtitle: trk.subtitle || '',
-        mode: trk.headerMode || 'ais',
-        metaLine: `تاريخ الإصدار: ${fdate(todayISO(), DB.settings.dateStyle)}  •  إجمالي السجلات: ${rows.length}`,
-      })}
+      ${renderTrackerHeaderHTML(trk, `تاريخ الإصدار: ${fdate(todayISO(), DB.settings.dateStyle)}  •  إجمالي السجلات: ${rows.length}`)}
       <table class="ex-tbl">
         <thead>
           <tr>
@@ -1189,6 +1286,7 @@ function filteredGroupDocs({ignoreCategory=false}={}) {
   return (DB.groupDocs || []).filter(d => {
     if (d.supplierDelivery||d.supplierLegalArchive) return false;
     if (!ignoreCategory && groupDocUI.cat !== 'all' && d.category !== groupDocUI.cat) return false;
+    if (groupDocUI.tracker !== 'all' && d.trackerId !== groupDocUI.tracker && !trackerRefsForDoc(d).some(ref=>ref.tracker.id===groupDocUI.tracker)) return false;
     if (groupDocUI.scope !== 'all') {
       const cid = d.companyId || 'all';
       // وثائق الشركة الخاصة + الوثائق المشتركة
@@ -1327,15 +1425,18 @@ function companyIdFromTrackerRow(trk,row,fallback='all'){
 }
 function trackerToDocFields(trk,row,doc={}){
   const cols=(trk.columns||[]).map(c=>c.k), map=TRACKER_DOC_FIELD_MAP[trk.id]||{};
-  const pick=(keys)=>{const key=keys.find(k=>cols.includes(k));return key?String(row[key]||'').trim():'';};
-  const title=map.title?String(row[map.title]||'').trim():pick(['title','docType','item','goods','name','vehicle','subject','col1']);
-  const docNo=map.docNo?String(row[map.docNo]||'').trim():pick(['docNo','regNo','contractNo','refNo','passportNo','plate']);
-  const authority=map.authority?String(row[map.authority]||'').trim():pick(['authority','party','entity','holder','port']);
-  const issueDate=map.issueDate?String(row[map.issueDate]||''):pick(['issueDate','startDate','taskDate','eta']);
-  const expiryDate=map.expiryDate?String(row[map.expiryDate]||''):pick(['expiryDate','dueDate','freeTimeEnd','passportExp','insurance','deadline']);
+  const pick=(docKey, keys)=>{
+    const key=map[docKey] ? (cols.includes(map[docKey]) ? map[docKey] : null) : keys.find(k=>cols.includes(k));
+    return key ? String(row[key]??'').trim() : String(doc[docKey]??'').trim();
+  };
+  const title=pick('title',['title','docType','item','goods','name','vehicle','subject','col1']);
+  const docNo=pick('docNo',['docNo','regNo','contractNo','refNo','passportNo','plate']);
+  const authority=pick('authority',['authority','party','entity','holder','port']);
+  const issueDate=pick('issueDate',['issueDate','startDate','taskDate','eta']);
+  const expiryDate=pick('expiryDate',['expiryDate','dueDate','freeTimeEnd','passportExp','insurance','deadline']);
   return {title:title||doc.title||trk.name,docNo,authority,issueDate,expiryDate,notes:String(Object.prototype.hasOwnProperty.call(row,'__notes')?row.__notes:(doc.notes||'')),companyId:companyIdFromTrackerRow(trk,row,doc.companyId||'all'),category:doc.category||TRACKER_DOC_CATEGORY[trk.id]||'legal'};
 }
-function docToTrackerRow(trk,doc,existingRow){
+function docToTrackerRow(trk,doc,existingRow,{fillRequired=true}={}){
   const row={...(existingRow||{})}, map=TRACKER_DOC_FIELD_MAP[trk.id]||{};
   (trk.columns||[]).forEach(c=>{if(row[c.k]===undefined)row[c.k]='';});
   Object.entries(map).forEach(([docKey,rowKey])=>{row[rowKey]=String(doc[docKey]||'');});
@@ -1349,13 +1450,39 @@ function docToTrackerRow(trk,doc,existingRow){
   }
   const locationCol=(trk.columns||[]).find(c=>['location','site'].includes(c.k)&&c.type!=='select');
   if(locationCol) row[locationCol.k]=companyLabel(doc.companyId||'all').label;
-  (trk.columns||[]).filter(c=>c.req&&!String(row[c.k]||'').trim()).forEach(c=>{
+  (fillRequired ? (trk.columns||[]).filter(c=>c.req&&!String(row[c.k]||'').trim()) : []).forEach(c=>{
     if(c.type==='select') row[c.k]=(c.options||[])[0]||'';
     else row[c.k]=doc.authority||doc.docNo||doc.title||'';
   });
   return row;
 }
 function trackerLabel(id){return (DB.trackers||[]).find(t=>t.id===id)?.name||'جدول متابعة';}
+
+// Read-only reconciliation: do not infer identities from matching names or
+// numbers, and never change saved records while displaying the diagnosis.
+function groupReconciliationSummary(scope='all'){
+  const matchesCompany=(trk,row)=>{
+    if(scope==='all') return true;
+    const cid=trackerCompanyFilterForRow(trk,row);
+    return cid==='all' || cid===scope || (scope==='aisbm' && cid==='aisbm_legacy');
+  };
+  const trackers=(DB.trackers||[]).map(trk=>{
+    const rows=(trk.rows||[]).filter(row=>matchesCompany(trk,row));
+    let missing=0,conflicts=0; const linked=new Set();
+    for(const row of rows){
+      const info=trackerLinkInfo(trk,row);
+      if(info.reason) conflicts++;
+      else if(info.doc) linked.add(info.doc.id);
+      else missing++;
+    }
+    return {id:trk.id,name:trk.name,rows:rows.length,linked:linked.size,missing,conflicts};
+  });
+  const documents=(DB.groupDocs||[]).filter(d=>!d.supplierDelivery && !d.supplierLegalArchive && (scope==='all'||!d.companyId||d.companyId==='all'||d.companyId===scope));
+  const unlinked=documents.filter(d=>!trackerRefsForDoc(d).length && !d.trackerId).length;
+  const conflicts=documents.filter(d=>!!docLinkProblems(d)).length;
+  const broken=documents.filter(d=>d.trackerId && !trackerRefsForDoc(d).length).length;
+  return {trackers,documents:documents.length,unlinked,conflicts,broken};
+}
 
 function viewGroupDocs() { return withTrackerLinkIndex(renderGroupDocsContent); }
 function renderGroupDocsContent() {
@@ -1371,15 +1498,16 @@ function renderGroupDocsContent() {
     const t = TPL_BY_ID[l.tplId];
     return t && t.cat === 'group';
   });
-  const activeCo = (DB.companies || []).find(c=>c.id===groupDocUI.scope) || activeCompany();
+  const activeCo = groupDocUI.scope==='all' ? activeCompany() : ((DB.companies || []).find(c=>c.id===groupDocUI.scope) || {id:groupDocUI.scope,short:groupDocUI.scope,code:''});
+  const reconciliation=groupReconciliationSummary(groupDocUI.scope);
 
   return `
   <!-- بانر هوية الشركة بشعارها وترويستها -->
   <div class="exemplar-sheet mb14">
-    ${renderCompanyHeaderHTML(activeCo, {
+    ${groupDocUI.scope==='all' ? renderAllCompaniesHeaderHTML({title:'وثائق الشركات — أرشيف كل شركة',subtitle:'عرض وثائق جميع الشركات'}) : renderCompanyHeaderHTML(activeCo, {
       title: 'وثائق الشركات — أرشيف كل شركة',
-      subtitle: 'حفظ وثائق كل شركة على حدة: السجلات، العقود، التعميمات واللوائح — تُطبع بحسب شعار الشركة وترويستها',
-      metaLine: groupDocUI.scope==='all' ? 'عرض وثائق كل الشركات — الترويسة للشركة النشطة: ' + activeCo.short : 'فلترة وثائق الشركة: ' + activeCo.short + ' — ' + activeCo.code,
+      subtitle: 'حفظ وثائق كل شركة على حدة: السجلات، العقود، التعميمات واللوائح',
+      metaLine: 'فلترة وثائق الشركة: ' + activeCo.short + (activeCo.code ? ' — ' + activeCo.code : ''),
     })}
     <div style="padding:13px 18px;background:#f8fafd;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:9px;align-items:center">
       <button class="btn btn-primary" data-gdoc-add>+ إضافة وثيقة / ملف للشركة</button>
@@ -1399,6 +1527,16 @@ function renderGroupDocsContent() {
     <div class="stat red"><div class="ico">📢</div><div><div class="v">${groupLetters.length}</div><div class="l">تعميمات ومحاضر صادرة (الإجمالي)</div></div></div>
   </div>
 
+  <details class="card no-print" style="margin-bottom:16px;padding:13px 16px">
+    <summary style="cursor:pointer;font-weight:700">📊 مطابقة الأرشيف مع جداول المتابعة (معاينة فقط)</summary>
+    <p class="small muted">حسب فلتر الشركة الحالي، دون تطبيق البحث أو التصنيف. تشمل الأرقام الوثائق المشتركة؛ ولا يتم إنشاء أو حذف أي ملف عند عرض المطابقة.</p>
+    <p class="small">وثائق الأرشيف: <b>${reconciliation.documents}</b> • دون سجل مرتبط: <b>${reconciliation.unlinked}</b> • روابط مفقودة: <b>${reconciliation.broken}</b> • وثائق ذات روابط متعارضة: <b>${reconciliation.conflicts}</b></p>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>جدول المتابعة</th><th>السجلات الفعلية</th><th>وثائق مرتبطة مختلفة</th><th>سجلات دون وثيقة</th><th>سجلات ذات تعارض</th></tr></thead><tbody>
+      ${reconciliation.trackers.map(t=>`<tr><td>${esc(t.name)}</td><td>${t.rows}</td><td>${t.linked}</td><td>${t.missing}</td><td>${t.conflicts}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="small muted">السجلات غير المرتبطة لا تملك بالضرورة مرفقاً، ولا يمكن تحديد الملفات المتكررة أو استبدالها تلقائياً دون مراجعة.</p>
+  </details>
+
   <!-- شريط البحث والتصنيف -->
   <div class="card" style="margin-bottom:16px;padding:13px 16px">
     <div class="toolbar" style="margin-bottom:10px">
@@ -1406,6 +1544,10 @@ function renderGroupDocsContent() {
         <span class="mg">🔍</span>
         <input id="gdocSearch" placeholder="بحث بعنوان الوثيقة، رقم القيد، الجهة المصدرة، الملاحظات…" value="${esc(groupDocUI.q)}">
       </div>
+      <select id="gdocTracker" aria-label="فلترة حسب جدول المتابعة" style="border:1px solid #dbe2ee;border-radius:10px;padding:8px 11px;font-size:13.5px;background:#fff">
+        <option value="all" ${groupDocUI.tracker==='all'?'selected':''}>كل جداول المتابعة</option>
+        ${(DB.trackers||[]).map(t=>`<option value="${esc(t.id)}" ${groupDocUI.tracker===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
+      </select>
       <select id="gdocScope" style="border:1px solid #dbe2ee;border-radius:10px;padding:8px 11px;font-size:13.5px;background:#fff">
         <option value="all" ${groupDocUI.scope === 'all' ? 'selected' : ''}>كل الشركات</option>
         ${(DB.companies || []).map(c => `<option value="${esc(c.id)}" ${groupDocUI.scope === c.id ? 'selected' : ''}>${esc(c.short)} — ${esc(c.code)}</option>`).join('')}
@@ -1486,6 +1628,8 @@ function bindGroupDocs() {
 
   const sc = $('#gdocScope');
   if (sc) sc.onchange = () => { groupDocUI.scope = sc.value; render('group'); };
+  const trackerFilter = $('#gdocTracker');
+  if(trackerFilter) trackerFilter.onchange = () => { groupDocUI.tracker=trackerFilter.value; render('group'); };
 
   const qEl = $('#gdocSearch');
   if (qEl) {
@@ -1509,6 +1653,11 @@ function bindGroupDocs() {
     const linkedTracker=(DB.trackers||[]).find(t=>(t.rows||[]).some(r=>r.groupDocId===doc.id || (t.id===doc.trackerId && r.id===doc.trackerRowId)))||null;
     const linkedRow=linkedTracker?(linkedTracker.rows||[]).find(r=>r.groupDocId===doc.id || (linkedTracker.id===doc.trackerId && r.id===doc.trackerRowId)):null;
     if (!confirm(linkedRow?'حذف الوثيقة وسجل المتابعة المرتبط بها؟':'حذف هذه الوثيقة المشتركة من أرشيف المجموعة؟')) return;
+    if(doc.trackingRequired){
+      if(!linkedTracker || !linkedRow){toast('تعذّر تحديد سجل المتابعة المرتبط','err');return;}
+      try {await persistLinkedDelete(linkedTracker,linkedRow,doc);} catch(e){toast('تعذّر حذف الوثيقة والسجل معاً — أعد تحميل الأرشيف','err');return;}
+      render('group'); toast('تم حذف الوثيقة والسجل معاً'); return;
+    }
     DB.groupDocs = (DB.groupDocs || []).filter(x => x.id !== doc.id);
     await persistDelete('group_doc', doc.id);
     if(linkedTracker&&linkedRow){
@@ -1541,8 +1690,10 @@ function groupDocModal(existing, trackerContext=null) {
     notes:source.notes||trackerContext?.row?.__notes||'',externalUrl:'',fileName:'',fileType:'',fileData:'',
   };
   const recordId=existing?.id||('gd_'+uid());
+  const newTrackerRowId='r-'+uid(), draftTime=Date.now();
   const existingTracker = existing && (DB.trackers||[]).find(t => t.id===existing.trackerId || (t.rows||[]).some(r=>r.groupDocId===existing.id));
-  const linkChoice=existingTracker?'keep':(trackerContext?.tracker?`create:${trackerContext.tracker.id}`:(!existing?.trackingExcluded && d.category==='legal' && (DB.trackers||[]).some(t=>t.id==='trk_licenses')?'create:trk_licenses':'none'));
+  const defaultTracker=(DB.trackers||[]).find(t=>t.id===({legal:'trk_licenses',contract:'trk_contracts',tax_bank:'trk_daily',circular:'trk_daily',policy:'trk_daily'}[d.category])) || (DB.trackers||[])[0];
+  const linkChoice=existingTracker?'keep':(trackerContext?.tracker?`create:${trackerContext.tracker.id}`:(!existing && defaultTracker?`create:${defaultTracker.id}`:(!existing?.trackingExcluded && d.category==='legal' && (DB.trackers||[]).some(t=>t.id==='trk_licenses')?'create:trk_licenses':'none')));
 
   const bg = $('#modalBg');
   bg.innerHTML = `
@@ -1593,11 +1744,11 @@ function groupDocModal(existing, trackerContext=null) {
             <textarea name="notes" rows="4" placeholder="تفاصيل الوثيقة أو شروط التجديد أو أماكن حفظ الأصل الورقي…">${esc(d.notes || '')}</textarea>
           </div>
           <div class="field span2">
-            <label>ربط الوثيقة بجدول متابعة (الوثائق الرسمية تُربط افتراضياً)</label>
+            <label>ربط الوثيقة بجدول متابعة ${existing?'(اختياري للسجلات القديمة)':'<span class="req">*</span>'}</label>
             <select name="trackerLink">
-              <option value="none" ${linkChoice==='none'?'selected':''}>بدون ربط</option>
+              ${!existing?.trackingRequired ? `<option value="none" ${linkChoice==='none'?'selected':''}>بدون ربط</option>` : ''}
               ${existingTracker?`<option value="keep" ${linkChoice==='keep'?'selected':''}>الإبقاء على الربط الحالي: ${esc(existingTracker.name)}</option>`:''}
-              ${(DB.trackers||[]).map(t=>`<option value="create:${esc(t.id)}" ${linkChoice===`create:${t.id}`?'selected':''}>إنشاء / مزامنة سجل في: ${esc(t.name)}</option>`).join('')}
+              ${(existing?.trackingRequired ? [] : (DB.trackers||[])).map(t=>`<option value="create:${esc(t.id)}" ${linkChoice===`create:${t.id}`?'selected':''}>إنشاء / مزامنة سجل في: ${esc(t.name)}</option>`).join('')}
             </select>
             <div class="small muted" style="margin-top:4px">عند الربط، تعديل أو حذف الوثيقة من أي شاشة ينعكس على السجل المرتبط في جدول المتابعة.</div>
           </div>
@@ -1635,7 +1786,7 @@ function groupDocModal(existing, trackerContext=null) {
   if (trackerSelect) trackerSelect.onchange = () => { trackerChoiceTouched = true; };
   if (categorySelect && trackerSelect && !existingTracker && !trackerContext) {
     categorySelect.onchange = () => {
-      if (!trackerChoiceTouched) trackerSelect.value = categorySelect.value === 'legal' && !existing?.trackingExcluded && (DB.trackers||[]).some(t=>t.id==='trk_licenses') ? 'create:trk_licenses' : 'none';
+      if (!trackerChoiceTouched) { const id=({legal:'trk_licenses',contract:'trk_contracts',tax_bank:'trk_daily',circular:'trk_daily',policy:'trk_daily'})[categorySelect.value]; const t=(DB.trackers||[]).find(t=>t.id===id) || (!existing?(DB.trackers||[])[0]:null); trackerSelect.value=t ? 'create:'+t.id : 'none'; }
     };
   }
 
@@ -1682,11 +1833,13 @@ function groupDocModal(existing, trackerContext=null) {
       companyId,authority:(fd.authority||'').trim(),
       issueDate:fd.issueDate||'',expiryDate:fd.expiryDate||'',notes:(fd.notes||'').trim(),externalUrl:(fd.externalUrl||'').trim(),
       fileName:d.fileName||'',fileType:d.fileType||'',fileData:d.fileData||'',
-      createdAt:existing?(existing.createdAt||Date.now()):Date.now(),updatedAt:Date.now(),
+      createdAt:existing?(existing.createdAt||Date.now()):draftTime,updatedAt:existing?Math.max(Date.now(),Number(existing.updatedAt||0)+1):draftTime,
+      ...(existing?.trackingRequired?{trackingRequired:true}:{}),
     };
     const oldTracker=existingTracker||null;
     const oldRow=oldTracker?(oldTracker.rows||[]).find(r=>r.id===existing?.trackerRowId || r.groupDocId===existing?.id):null;
     const choice=fd.trackerLink||'none';
+    if(!existing && !trackerContext && (choice==='none' || !choice.startsWith('create:'))){toast('يرجى اختيار جدول متابعة للوثيقة الجديدة','err');return;}
     if(choice==='none') rec.trackingExcluded=true;
     let targetTracker=null,targetRow=null;
     if(choice==='keep'&&oldTracker){
@@ -1698,8 +1851,24 @@ function groupDocModal(existing, trackerContext=null) {
       if(targetTracker){
         if(trackerContext?.tracker?.id===targetId) targetRow=trackerContext.row;
         else if(oldTracker?.id===targetId) targetRow=oldRow;
-        if(!targetRow){targetRow=docToTrackerRow(targetTracker,rec,{});targetRow.id='r-'+uid();}
+        if(!targetRow){targetRow=docToTrackerRow(targetTracker,rec,{}, {fillRequired:!!existing});targetRow.id=newTrackerRowId;}
       }
+    }
+    if(existing?.trackingRequired){
+      if(choice!=='keep' || !oldTracker || !oldRow){toast('تعذّر تحديد سجل المتابعة المرتبط — يرجى مراجعة الربط','err');return;}
+      const row={...docToTrackerRow(oldTracker,rec,oldRow),groupDocId:rec.id};
+      rec.trackerId=oldTracker.id; rec.trackerRowId=oldRow.id;
+      try {await persistLinkedUpdate(oldTracker,oldRow,row,existing,rec);}
+      catch(e){toast('تعذّر تحديث الوثيقة والسجل — أعد تحميل الأرشيف ثم حاول مجدداً','err');return;}
+      bg.classList.remove('open'); render(trackerContext?'trackers':'group'); toast('تم تحديث الوثيقة والسجل معاً'); return;
+    }
+    if(!existing && !trackerContext){
+      if(!targetTracker || !targetRow){toast('جدول المتابعة غير متاح — يرجى اختياره من جديد','err');return;}
+      const missing=(targetTracker.columns||[]).filter(c=>c.req&&!String(targetRow[c.k]||'').trim());
+      if(missing.length){toast('حقول مطلوبة في جدول المتابعة: '+missing.map(c=>c.label).join('، ')+' — أضف السجل من الجدول إذا لزم الأمر','err');return;}
+      try { await persistNewLinkedRow(targetTracker,targetRow,rec); }
+      catch(e){toast('تعذّر حفظ الوثيقة والسجل معاً — يرجى المحاولة مجدداً','err');return;}
+      bg.classList.remove('open'); render('group'); toast('تم حفظ الوثيقة وسجل المتابعة'); return;
     }
     const changedTrackers=new Map();
     if(oldRow&&(!targetTracker||oldTracker.id!==targetTracker.id||oldRow.id!==targetRow?.id)){
@@ -1747,19 +1916,11 @@ function previewGroupAttachment(doc) {
 }
 
 function groupDocPrintHeader(doc, cat){
-  const companies=doc.companyId&&doc.companyId!=='all'
-    ?[(DB.companies||[]).find(c=>c.id===doc.companyId)].filter(Boolean)
-    :(DB.companies||[]).filter(c=>c.active!==false);
+  const scope=doc.companyId && doc.companyId!=='all' ? doc.companyId : groupDocUI.scope;
   const subtitle=`${cat.name}${doc.docNo?'  —  رقم المرجع: '+doc.docNo:''}`;
-  if(doc.companyId&&doc.companyId!=='all'){
-    const company=companies[0]||activeCompany();
-    return renderCompanyHeaderHTML(company,{title:doc.title,subtitle,metaLine:`الشركة: ${company.short} — ${company.code}`});
-  }
-  if(companies.length<2){
-    const company=companies[0]||activeCompany();
-    return renderCompanyHeaderHTML(company,{title:doc.title,subtitle,metaLine:'وثيقة مشتركة لجميع الشركات'});
-  }
-  return `<div class="common-companies-print-header">${companies.map(company=>`<div class="common-company-header">${renderCompanyHeaderHTML(company,{title:doc.title,subtitle:`${company.short} — ${company.code}`,metaLine:`${cat.name}${doc.docNo?'  —  رقم المرجع: '+doc.docNo:''} • وثيقة مشتركة لجميع الشركات`})}</div>`).join('')}</div>`;
+  if(!scope || scope==='all') return renderAllCompaniesHeaderHTML({title:doc.title,subtitle,metaLine:'وثيقة مشتركة لجميع الشركات'});
+  const company=(DB.companies||[]).find(c=>c.id===scope) || {id:scope,short:scope};
+  return renderCompanyHeaderHTML(company,{title:doc.title,subtitle,metaLine:`الشركة: ${company.short||company.name||company.id}${company.code?' — '+company.code:''}`});
 }
 function printGroupDocSheet(doc) {
   setDynamicPrintOrientation('portrait-margin');

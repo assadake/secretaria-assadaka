@@ -2,7 +2,7 @@
    نظام المراسلات وأرشفة الخطابات — السكرتارية
    ============================================================ */
 const STORE_KEY = 'sirr_secretariat_v2';
-const APP_VER = '1.8.2';
+const APP_VER = '1.8.3';
 
 /* ============================================================
    وضع التشغيل: خادم مشترك (API) أو ملف محلي (localStorage)
@@ -542,7 +542,7 @@ let lastPrintHTML = '';
 function whenImagesReady(root){
   const imgs = [...root.querySelectorAll('img')];
   return Promise.all(imgs.map(img=>{
-    if(img.complete && img.naturalWidth) return Promise.resolve();
+    if(img.complete) return Promise.resolve();
     return new Promise(res=>{ img.onload = img.onerror = res; });
   }));
 }
