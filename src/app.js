@@ -598,6 +598,13 @@ function renderCompanySwitch(routeName=''){
   const sel = $('#coSwitch');
   if(!sel) return;
   const label=sel.closest('.co-switch')?.querySelector('.lbl');
+  if(routeName==='group'){
+    if(label) label.textContent='فلترة الوثائق:';
+    sel.innerHTML = `<option value="all" ${groupDocUI.scope==='all'?'selected':''}>كل الشركات</option>` +
+      DB.companies.map(c=>`<option value="${esc(c.id)}" ${c.id===groupDocUI.scope?'selected':''}>${esc(c.short)} — ${esc(c.code)}</option>`).join('');
+    sel.onchange=()=>{groupDocUI.scope=sel.value;render(currentRoute);};
+    return;
+  }
   if(routeName==='trackers'){
     if(label) label.textContent='فلترة الجدول:';
     const filters=TRACKER_COMPANY_FILTERS.map(c=>[c.id,c.label]);
