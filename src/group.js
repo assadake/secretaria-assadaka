@@ -499,10 +499,20 @@ function rowMatchesTrackerCompanyFilter(trk,row){
   // الاسم السابق «الصداقة الراقية» والاسم الحالي لمواد البناء يشيران إلى المجموعة نفسها.
   return ['aisbm','aisbm_legacy'].includes(filter)&&['aisbm','aisbm_legacy'].includes(rowCompany);
 }
+// Les anciennes pièces légales non liées restent visibles sans modifier les données
+// stockées ; l’utilisateur peut les lier définitivement depuis leur fiche.
+function trackerRowsWithUnlinkedDocs(trk) {
+  const rows = trk.rows || [];
+  if (trk.id !== 'trk_licenses') return rows;
+  const linkedIds = new Set((DB.trackers || []).flatMap(t => (t.rows || []).map(r => r.groupDocId).filter(Boolean)));
+  const virtual = (DB.groupDocs || []).filter(d => d.category === 'legal' && !d.supplierDelivery && !d.supplierLegalArchive && !d.trackerId && !d.trackingExcluded && !linkedIds.has(d.id))
+    .map(d => ({...docToTrackerRow(trk, d, {}), id: 'unlinked:' + d.id, __unlinkedDocId: d.id}));
+  return [...rows, ...virtual];
+}
 function filteredTrackerRows(trk) {
   if (!trk) return [];
   const q = trackerUI.q.trim().toLowerCase();
-  return (trk.rows || []).filter(r => {
+  return trackerRowsWithUnlinkedDocs(trk).filter(r => {
     if(!rowMatchesTrackerCompanyFilter(trk,r)) return false;
     if (trackerUI.expFilter === 'expired' && rowWorstExpiry(trk, r) !== 'expired') return false;
     if (trackerUI.expFilter === 'alerts') {
@@ -539,7 +549,7 @@ function viewTrackers() {
   const trk = activeTracker();
   if (!trk) return `<div class="empty">لا توجد جداول متابعة</div>`;
 
-  const companyRows=(trk.rows||[]).filter(r=>rowMatchesTrackerCompanyFilter(trk,r));
+  const companyRows=trackerRowsWithUnlinkedDocs(trk).filter(r=>rowMatchesTrackerCompanyFilter(trk,r));
   const st = trackerStats({...trk,rows:companyRows});
   const rows = filteredTrackerRows(trk);
   const isFleet = trk.id === 'trk_fleet';
@@ -548,7 +558,7 @@ function viewTrackers() {
   <!-- شريط اختيار الجدول -->
   <div class="trk-tabs no-print">
     ${DB.trackers.map(t => {
-      const s = trackerStats(t);
+      const s = trackerStats({...t, rows:trackerRowsWithUnlinkedDocs(t)});
       return `<button class="trk-tab ${t.id === trk.id ? 'active' : ''}" data-trk-sel="${esc(t.id)}">
         <span>${esc(t.icon || '📊')}</span>
         <span>${esc(t.name)}</span>
@@ -650,12 +660,13 @@ function viewTrackers() {
               ${(trk.columns || []).map(c => renderTrackerCellHTML(c, r[c.k], trackerUI.showBadges, trackerUI.showBadges)).join('')}
               <td class="no-print" style="background:inherit">
                 <div class="row-actions" style="justify-content:center;flex-wrap:wrap">
+                  ${r.__unlinkedDocId ? `<button class="btn btn-sm btn-green" data-unlinked-doc="${esc(r.__unlinkedDocId)}" title="فتح الوثيقة وربطها بالجدول">📎 فتح الوثيقة</button>` : `
                   ${isFleet ? `<button class="btn btn-sm" style="padding:3px 7px;font-size:11.5px" data-car-handover="${esc(r.id)}" title="إصدار محضر تسليم واستلام لهذه المركبة">📄 محضر</button>` : ''}
                   <button class="btn btn-sm ${trackerDocForRow(trk,r)?'btn-green':''}" style="padding:3px 7px;font-size:11.5px" data-row-doc="${esc(r.id)}" title="إضافة أو تعديل ملف الوثائق المرتبط بهذا السجل">📎 ${trackerDocForRow(trk,r)?'ملف':'وثيقة'}</button>
                   <button class="btn btn-sm" style="padding:3px 7px;font-size:11.5px" data-row-edit="${esc(r.id)}" title="تعديل">✎</button>
                   <button class="btn btn-sm" style="padding:3px 6px;font-size:11px" data-row-move="${esc(r.id)}:up" title="تحريك لأعلى">↑</button>
                   <button class="btn btn-sm" style="padding:3px 6px;font-size:11px" data-row-move="${esc(r.id)}:down" title="تحريك لأسفل">↓</button>
-                  <button class="btn btn-sm btn-red" style="padding:3px 7px;font-size:11.5px" data-row-del="${esc(r.id)}" title="حذف">🗑</button>
+                  <button class="btn btn-sm btn-red" style="padding:3px 7px;font-size:11.5px" data-row-del="${esc(r.id)}" title="حذف">🗑</button>`}
                 </div>
               </td>
             </tr>
@@ -718,6 +729,11 @@ function bindTrackers() {
   $$('[data-row-edit]').forEach(b => b.onclick = () => {
     const row = (trk.rows || []).find(x => x.id === b.dataset.rowEdit);
     if (row) trackerRowModal(trk, row);
+  });
+
+  $$('[data-unlinked-doc]').forEach(b => b.onclick=()=>{
+    const doc=(DB.groupDocs||[]).find(d=>d.id===b.dataset.unlinkedDoc);
+    if(doc) groupDocModal(doc);
   });
 
   $$('[data-row-doc]').forEach(b => b.onclick=()=>{
@@ -1397,7 +1413,8 @@ function groupDocModal(existing, trackerContext=null) {
     notes:source.notes||trackerContext?.row?.__notes||'',externalUrl:'',fileName:'',fileType:'',fileData:'',
   };
   const recordId=existing?.id||('gd_'+uid());
-  const linkChoice=existing?.trackerId?'keep':(trackerContext?.tracker?`create:${trackerContext.tracker.id}`:'none');
+  const existingTracker = existing && (DB.trackers||[]).find(t => t.id===existing.trackerId || (t.rows||[]).some(r=>r.groupDocId===existing.id));
+  const linkChoice=existingTracker?'keep':(trackerContext?.tracker?`create:${trackerContext.tracker.id}`:(!existing?.trackingExcluded && d.category==='legal' && (DB.trackers||[]).some(t=>t.id==='trk_licenses')?'create:trk_licenses':'none'));
 
   const bg = $('#modalBg');
   bg.innerHTML = `
@@ -1448,10 +1465,10 @@ function groupDocModal(existing, trackerContext=null) {
             <textarea name="notes" rows="4" placeholder="تفاصيل الوثيقة أو شروط التجديد أو أماكن حفظ الأصل الورقي…">${esc(d.notes || '')}</textarea>
           </div>
           <div class="field span2">
-            <label>ربط الوثيقة بجدول متابعة (اختياري)</label>
+            <label>ربط الوثيقة بجدول متابعة (الوثائق الرسمية تُربط افتراضياً)</label>
             <select name="trackerLink">
               <option value="none" ${linkChoice==='none'?'selected':''}>بدون ربط</option>
-              ${existing?.trackerId?`<option value="keep" ${linkChoice==='keep'?'selected':''}>الإبقاء على الربط الحالي: ${esc(trackerLabel(existing.trackerId))}</option>`:''}
+              ${existingTracker?`<option value="keep" ${linkChoice==='keep'?'selected':''}>الإبقاء على الربط الحالي: ${esc(existingTracker.name)}</option>`:''}
               ${(DB.trackers||[]).map(t=>`<option value="create:${esc(t.id)}" ${linkChoice===`create:${t.id}`?'selected':''}>إنشاء / مزامنة سجل في: ${esc(t.name)}</option>`).join('')}
             </select>
             <div class="small muted" style="margin-top:4px">عند الربط، تعديل أو حذف الوثيقة من أي شاشة ينعكس على السجل المرتبط في جدول المتابعة.</div>
@@ -1481,6 +1498,18 @@ function groupDocModal(existing, trackerContext=null) {
 
   bg.classList.add('open');
   $$('[data-close]', bg).forEach(b => b.onclick = () => bg.classList.remove('open'));
+
+  // Ne changer la suggestion automatique que tant que l'utilisateur n'a pas
+  // choisi lui-même une destination (et jamais pour un lien existant).
+  const categorySelect = $('[name="category"]', bg);
+  const trackerSelect = $('[name="trackerLink"]', bg);
+  let trackerChoiceTouched = false;
+  if (trackerSelect) trackerSelect.onchange = () => { trackerChoiceTouched = true; };
+  if (categorySelect && trackerSelect && !existingTracker && !trackerContext) {
+    categorySelect.onchange = () => {
+      if (!trackerChoiceTouched) trackerSelect.value = categorySelect.value === 'legal' && !existing?.trackingExcluded && (DB.trackers||[]).some(t=>t.id==='trk_licenses') ? 'create:trk_licenses' : 'none';
+    };
+  }
 
   const fileIn = $('#gdocFileIn', bg);
   const fileLbl = $('#gdocFileLbl', bg);
@@ -1527,9 +1556,10 @@ function groupDocModal(existing, trackerContext=null) {
       fileName:d.fileName||'',fileType:d.fileType||'',fileData:d.fileData||'',
       createdAt:existing?(existing.createdAt||Date.now()):Date.now(),updatedAt:Date.now(),
     };
-    const oldTracker=existing?.trackerId?(DB.trackers||[]).find(t=>t.id===existing.trackerId):null;
-    const oldRow=oldTracker?(oldTracker.rows||[]).find(r=>r.id===existing.trackerRowId):null;
+    const oldTracker=existingTracker||null;
+    const oldRow=oldTracker?(oldTracker.rows||[]).find(r=>r.id===existing?.trackerRowId || r.groupDocId===existing?.id):null;
     const choice=fd.trackerLink||'none';
+    if(choice==='none') rec.trackingExcluded=true;
     let targetTracker=null,targetRow=null;
     if(choice==='keep'&&oldTracker&&oldRow){targetTracker=oldTracker;targetRow=oldRow;}
     else if(choice.startsWith('create:')){
