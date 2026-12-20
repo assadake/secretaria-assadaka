@@ -41,7 +41,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(APP_DIR, 'config.json')
-APP_VERSION = '1.8.1'
+APP_VERSION = '1.8.2'
 
 # ---- mise à jour de l'application (depuis l'interface locale) ----
 UPDATE_ALLOWED = {'index.html', 'secretariat.html', 'server.py'}
@@ -1229,7 +1229,10 @@ class Handler(SimpleHTTPRequestHandler):
                 obj, rev = STORE.upsert(kind, data.get('data'))
             except ValueError as e:
                 return self._json({'error': str(e)}, 400)
-            return self._json({'ok': True, 'data': obj, 'rev': rev})
+            # Modern clients already have the submitted document. Avoid echoing
+            # large base64 attachments; retain the full response for old clients.
+            result = {'id': obj['id']} if data.get('minimal') is True else obj
+            return self._json({'ok': True, 'data': result, 'rev': rev})
 
         if path == '/api/doc/delete':
             data = self._read_json()
