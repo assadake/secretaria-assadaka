@@ -510,7 +510,8 @@ function trackerRowsWithUnlinkedDocs(trk) {
   const rows = trk.rows || [];
   if (trk.id !== 'trk_licenses') return rows;
   const linkedIds = new Set((DB.trackers || []).flatMap(t => (t.rows || []).map(r => r.groupDocId).filter(Boolean)));
-  const virtual = (DB.groupDocs || []).filter(d => d.category === 'legal' && !d.supplierDelivery && !d.supplierLegalArchive && !d.trackingExcluded && !linkedIds.has(d.id) && (!d.trackerId || (d.trackerId===trk.id && !(trk.rows||[]).some(r=>r.id===d.trackerRowId))))
+  const rowIds = new Set(rows.map(r=>r.id));
+  const virtual = (DB.groupDocs || []).filter(d => d.category === 'legal' && !d.supplierDelivery && !d.supplierLegalArchive && !d.trackingExcluded && !linkedIds.has(d.id) && (!d.trackerId || (d.trackerId===trk.id && !rowIds.has(d.trackerRowId))))
     .map(d => ({...docToTrackerRow(trk, d, {}), id: 'unlinked:' + d.id, __unlinkedDocId: d.id}));
   return [...rows, ...virtual];
 }
@@ -549,7 +550,14 @@ function renderTrackerCellHTML(col, val, showBadges, highlightCells) {
   return `<td class="${classes.join(' ')}">${txt ? esc(txt) : '—'}</td>`;
 }
 
-function viewTrackers() {
+let trackerLinkRenderIndex=null;
+function withTrackerLinkIndex(renderContent){
+  const previous=trackerLinkRenderIndex;
+  trackerLinkRenderIndex=buildTrackerLinkIndex();
+  try{return renderContent();} finally{trackerLinkRenderIndex=previous;}
+}
+function viewTrackers() { return withTrackerLinkIndex(renderTrackerContent); }
+function renderTrackerContent() {
   ensureGroupDefaultsOn(DB);
   const trk = activeTracker();
   if (!trk) return `<div class="empty">لا توجد جداول متابعة</div>`;
@@ -1208,22 +1216,49 @@ const TRACKER_DOC_FIELD_MAP={
 const TRACKER_DOC_CATEGORY={trk_fleet:'contract',trk_licenses:'legal',trk_workers:'legal',trk_shipments:'tax_bank',trk_contracts:'contract',trk_daily:'tax_bank'};
 // Inspect both sides of the link. Never guess which record to overwrite when
 // multiple rows or documents claim each other.
+function trackerRowKey(trackerId,rowId){return JSON.stringify([trackerId,rowId]);}
+function buildTrackerLinkIndex(){
+  const byId=new Map(), byRow=new Map(), refs=new Map(), rows=new Map();
+  const add=(map,key,value)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(value);};
+  for(const d of (DB.groupDocs||[])){
+    if(d.supplierDelivery||d.supplierLegalArchive) continue;
+    byId.set(d.id,d);
+    if(d.trackerId && d.trackerRowId) add(byRow,trackerRowKey(d.trackerId,d.trackerRowId),d);
+  }
+  for(const t of (DB.trackers||[])) for(const row of (t.rows||[])){
+    rows.set(trackerRowKey(t.id,row.id),{tracker:t,row});
+    if(row.groupDocId) add(refs,row.groupDocId,{tracker:t,row});
+  }
+  return {byId,byRow,refs,rows,info:new WeakMap()};
+}
+function trackerRefsForDoc(doc,index=trackerLinkRenderIndex||buildTrackerLinkIndex()){
+  const refs=[...(index.refs.get(doc.id)||[])];
+  const back=index.rows.get(trackerRowKey(doc.trackerId,doc.trackerRowId));
+  if(back && !refs.some(x=>x.tracker.id===back.tracker.id && x.row.id===back.row.id)) refs.push(back);
+  return refs;
+}
 function trackerLinkInfo(trk,row){
-  const docs=(DB.groupDocs||[]).filter(d=>!d.supplierDelivery&&!d.supplierLegalArchive);
-  const claims=docs.filter(d=>(row.groupDocId && d.id===row.groupDocId)||(d.trackerId===trk.id && d.trackerRowId===row.id));
-  const rowRefs=doc=>(DB.trackers||[]).flatMap(t=>(t.rows||[]).filter(r=>r.groupDocId===doc.id).map(r=>({tracker:t,row:r})));
+  const index=trackerLinkRenderIndex||buildTrackerLinkIndex();
+  const cached=index.info.get(row);
+  if(cached && cached.trackerId===trk.id) return cached.result;
+  const direct=row.groupDocId ? index.byId.get(row.groupDocId) : null;
+  const claims=[...(index.byRow.get(trackerRowKey(trk.id,row.id))||[])];
+  if(direct && !claims.includes(direct)) claims.push(direct);
   const doc=claims.length===1?claims[0]:null;
   let reason='';
-  if(row.groupDocId && !docs.some(d=>d.id===row.groupDocId)) reason='الوثيقة المشار إليها غير موجودة في الأرشيف';
+  if(row.groupDocId && !direct) reason='الوثيقة المشار إليها غير موجودة في الأرشيف';
   else if(claims.length>1) reason='هذا السجل مرتبط بأكثر من وثيقة';
   else if(doc){
-    const refs=rowRefs(doc);
+    const refs=index.refs.get(doc.id)||[];
     if(refs.length>1) reason='عدة سجلات تشير إلى الوثيقة نفسها';
     else if(doc.trackerId && doc.trackerRowId && (doc.trackerId!==trk.id || doc.trackerRowId!==row.id)) reason='الوثيقة تشير إلى سجل متابعة آخر';
     else if(refs.some(x=>x.tracker.id!==trk.id || x.row.id!==row.id)) reason='سجل آخر يشير إلى هذه الوثيقة';
   }
-  return {doc,reason};
+  const result={doc,reason};
+  index.info.set(row,{trackerId:trk.id,result});
+  return result;
 }
+
 function trackerDocForRow(trk,row){
   if(!trk||!row) return null;
   const info=trackerLinkInfo(trk,row);
@@ -1238,7 +1273,7 @@ function trackerDocDifferences(trk,row,doc){
   return fields;
 }
 function docLinkProblems(doc){
-  const refs=(DB.trackers||[]).flatMap(t=>(t.rows||[]).filter(r=>r.groupDocId===doc.id || (doc.trackerId===t.id && doc.trackerRowId===r.id)).map(r=>({tracker:t,row:r})));
+  const refs=trackerRefsForDoc(doc);
   if(refs.length>1) return 'عدة سجلات تشير إلى هذه الوثيقة';
   if(refs.length===1) return trackerLinkInfo(refs[0].tracker,refs[0].row).reason;
   return '';
@@ -1306,7 +1341,8 @@ function docToTrackerRow(trk,doc,existingRow){
 }
 function trackerLabel(id){return (DB.trackers||[]).find(t=>t.id===id)?.name||'جدول متابعة';}
 
-function viewGroupDocs() {
+function viewGroupDocs() { return withTrackerLinkIndex(renderGroupDocsContent); }
+function renderGroupDocsContent() {
   ensureGroupDefaultsOn(DB);
   const all = filteredGroupDocs({ignoreCategory:true});
   const list = filteredGroupDocs();
@@ -1376,8 +1412,8 @@ function viewGroupDocs() {
       const ex = expiryStatus(d.expiryDate);
       const cardCls = ex.state === 'expired' ? 'expired' : (ex.state === 'soon' ? 'soon' : '');
       const cl = companyLabel(d.companyId || 'all');
-      const linkedTracker=(DB.trackers||[]).find(t=>(t.rows||[]).some(r=>r.groupDocId===d.id || (t.id===d.trackerId && r.id===d.trackerRowId)));
-      const linkedRow=linkedTracker && (linkedTracker.rows||[]).find(r=>r.groupDocId===d.id || (linkedTracker.id===d.trackerId && r.id===d.trackerRowId));
+      const ref=trackerRefsForDoc(d)[0];
+      const linkedTracker=ref?.tracker, linkedRow=ref?.row;
       const differences=linkedRow&&!docLinkProblems(d)?trackerDocDifferences(linkedTracker,linkedRow,d):[];
       return `
       <div class="gdoc-card ${cardCls}">

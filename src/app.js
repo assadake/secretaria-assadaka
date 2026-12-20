@@ -2,7 +2,7 @@
    نظام المراسلات وأرشفة الخطابات — السكرتارية
    ============================================================ */
 const STORE_KEY = 'sirr_secretariat_v2';
-const APP_VER = '1.8.1';
+const APP_VER = '1.8.2';
 
 /* ============================================================
    وضع التشغيل: خادم مشترك (API) أو ملف محلي (localStorage)
@@ -14,10 +14,17 @@ let API_CLOUD = false;         // true = hébergé sur Render / Cloud
 let DB_REV = 0;                // révision serveur (détection de changements)
 let SYNC_TIMER = null;
 let SYNC_PENDING = false;
+let SYNC_BACKGROUND_LOADING = false;
+let SYNC_POLLING = false;
+let SYNC_WRITE_GENERATION = 0;
+let SYNC_WRITES_IN_FLIGHT = 0;
 
 async function apiFetch(method, path, body){
   const opt = { method, headers:{'Content-Type':'application/json'}, credentials:'same-origin', cache:'no-store' };
   if(body !== undefined) opt.body = JSON.stringify(body);
+  const writing = method !== 'GET' && method !== 'HEAD';
+  if(writing){ SYNC_WRITE_GENERATION++; SYNC_WRITES_IN_FLIGHT++; }
+  try {
   const r = await fetch(path, opt);
   if(r.status === 401){
     const j = await r.json().catch(()=>({}));
@@ -29,7 +36,8 @@ async function apiFetch(method, path, body){
     return { __status:429, ok:false, ...j };
   }
   if(!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+  return await r.json();
+  } finally { if(writing) SYNC_WRITES_IN_FLIGHT--; }
 }
 function serverModeLabel(){
   return API_ON ? (API_NEEDS_LOGIN ? 'مشترك • محمي بكلمة مرور' : 'مشترك على الشبكة') : 'محلي (هذا المتصفح)';
@@ -214,13 +222,22 @@ function saveDB(now){
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
+// A write can advance past another user's revision. Keep that update pending
+// rather than declaring a partially stale local snapshot fully synchronized.
+function recordServerWrite(rev){
+  if(typeof rev !== 'number') return;
+  if(rev > DB_REV + 1) SYNC_PENDING = true;
+  DB_REV = Math.max(DB_REV, rev);
+  if(SYNC_PENDING) updateSyncBadge();
+}
+
 /* حفظ/حذف وثيقة واحدة (خادم أو محلي) */
 async function persistDoc(kind, obj){
   if(!API_ON){ saveDB(true); return obj; }
   try{
-    const res = await apiFetch('POST','api/doc',{kind, data:obj});
+    const res = await apiFetch('POST','api/doc',{kind, data:obj, minimal:true});
     if(res && res.__status === 401){ onAuthLost(); return obj; }
-    if(res && res.data){ if(!obj.id) obj.id = res.data.id; DB_REV = res.rev; SYNC_PENDING = false; }
+    if(res && res.data){ if(!obj.id) obj.id = res.data.id; recordServerWrite(res.rev); }
     return obj;
   }catch(e){ toast('تعذّر الحفظ على الخادم — تحقّق من الشبكة','err'); throw e; }
 }
@@ -229,7 +246,7 @@ async function persistDelete(kind, id){
   try{
     const res = await apiFetch('POST','api/doc/delete',{kind, id});
     if(res && res.__status === 401){ onAuthLost(); return; }
-    if(res && res.rev){ DB_REV = res.rev; SYNC_PENDING = false; }
+    if(res && res.rev){ recordServerWrite(res.rev); }
   }catch(e){ toast('تعذّر الحذف على الخادم','err'); }
 }
 async function persistSettings(patch){
@@ -240,7 +257,7 @@ async function persistSettings(patch){
     const res = await apiFetch('POST','api/settings',{patch});
     if(res && res.__status === 401){ onAuthLost(); return; }
     if(res && res.settings) DB.settings = Object.assign(DB.settings, res.settings);
-    if(res && res.rev){ DB_REV = res.rev; SYNC_PENDING = false; }
+    if(res && res.rev){ recordServerWrite(res.rev); }
   }catch(e){ toast('تعذّر حفظ الإعدادات على الخادم','err'); }
 }
 function onAuthLost(){
@@ -366,7 +383,7 @@ async function commitRef(tplCode){
         name:`${code}|${tplCode}|${new Date().getFullYear()}`,
         pattern: refPattern()
       });
-      if(res && res.ref){ DB_REV = res.rev; SYNC_PENDING = false; return res.ref; }
+      if(res && res.ref){ recordServerWrite(res.rev); return res.ref; }
     }catch(e){ /* repli local */ }
   }
   const {key,n} = nextSerial(tplCode); DB.counter[key]=n;
@@ -588,10 +605,7 @@ function go(route, params){
   }
   render(route, params);
   window.scrollTo({top:0,behavior:'instant'});
-  if(API_ON && SYNC_PENDING && name !== 'new'){
-    SYNC_PENDING = false; updateSyncBadge();
-    reloadState(true);
-  }
+  if(API_ON && SYNC_PENDING && name !== 'new') requestBackgroundSync().catch(()=>{});
 }
 
 function renderCompanySwitch(routeName=''){
@@ -2952,9 +2966,13 @@ async function seedDemo(){
 
 /* ---------------- تشغيل ---------------- */
 /* ---------------- الوضع المشترك: تحميل الحالة ---------------- */
-async function reloadState(keepRoute){
+async function reloadState(keepRoute, options={}){
+  const generation = SYNC_WRITE_GENERATION;
   const st = await apiFetch('GET','api/state');
   if(!st || st.__status) return false;
+  if(options.deferIfBusy && (syncInteractionActive() || generation!==SYNC_WRITE_GENERATION || SYNC_WRITES_IN_FLIGHT || st.rev < DB_REV)){
+    SYNC_PENDING=true; updateSyncBadge(); return false;
+  }
   DB = {
     version:3, settings: st.settings || {}, companies: st.companies || [],
     employees: st.employees || [], letters: st.letters || [], credits: st.credits || [],
@@ -2962,6 +2980,7 @@ async function reloadState(keepRoute){
   };
   refreshTemplateRegistry();
   DB_REV = st.rev || 0;
+  SYNC_PENDING = false;
   ensureStationeries();
   crEnsure(DB);
   await syncInitialGroupSeedIfNeeded();
@@ -2984,7 +3003,11 @@ function updateSyncBadge(){
     el.className = 'badge ' + (SYNC_PENDING ? 'gold' : 'green');
     el.innerHTML = SYNC_PENDING ? '⟳ تحديثات جديدة — اضغط للتحديث' : '● أرشيف مشترك — متصل';
     el.style.cursor = 'pointer';
-    el.onclick = async ()=>{ SYNC_PENDING = false; await reloadState(true); toast('تم تحديث الأرشيف'); };
+    el.onclick = async ()=>{
+      if(syncInteractionActive()){toast('أغلق نافذة التعديل أو أنهِ تحرير النموذج قبل تحديث الأرشيف','err');return;}
+      try { if(await requestBackgroundSync()) toast('تم تحديث الأرشيف'); }
+      catch(e){ toast('تعذّر تحديث الأرشيف — تحقّق من الشبكة','err'); }
+    };
   }else{
     const note = $('#modeNote');
     if(note) note.innerHTML = 'نسخة محلية — البيانات محفوظة على هذا الجهاز<br><span style="opacity:.75">الصداقة المثالية للأغذية · AIS</span>';
@@ -2998,22 +3021,39 @@ async function doLogout(){
   if(SYNC_TIMER){ clearInterval(SYNC_TIMER); SYNC_TIMER = null; }
   showLoginOverlay('تم تسجيل الخروج — أدخل كلمة المرور للمتابعة');
 }
+// Never replace the live snapshot while the user is editing or a save is in flight.
+function syncInteractionActive(){
+  if(document.hidden || currentRoute==='new' || SYNC_WRITES_IN_FLIGHT) return true;
+  if(document.querySelector('.modal-bg.open')) return true;
+  const el=document.activeElement;
+  return !!(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '')));
+}
+async function requestBackgroundSync(){
+  if(SYNC_BACKGROUND_LOADING || syncInteractionActive()) { SYNC_PENDING=true; updateSyncBadge(); return false; }
+  SYNC_BACKGROUND_LOADING=true;
+  try {
+    const ok=await reloadState(true,{deferIfBusy:true});
+    if(!ok){SYNC_PENDING=true;updateSyncBadge();}
+    return ok;
+  }
+  catch(e) { SYNC_PENDING=true; updateSyncBadge(); throw e; }
+  finally { SYNC_BACKGROUND_LOADING=false; }
+}
+async function pollSync(){
+  if(SYNC_POLLING || document.hidden) return;
+  SYNC_POLLING=true;
+  try{
+    const r=await apiFetch('GET','api/rev');
+    if(r && r.__status===401){onAuthLost();return;}
+    if(!r || r.__status) return;
+    if(r.rev!==DB_REV) { SYNC_PENDING=true; updateSyncBadge(); }
+    if(SYNC_PENDING && !syncInteractionActive()) await requestBackgroundSync();
+  }catch(e){ /* réseau coupé : on réessaiera */ }
+  finally { SYNC_POLLING=false; }
+}
 function startSyncPolling(){
   if(!API_ON || SYNC_TIMER) return;
-  SYNC_TIMER = setInterval(async ()=>{
-    try{
-      const r = await apiFetch('GET','api/rev');
-      if(r && r.__status === 401){ onAuthLost(); return; }   // جلسة منتهية
-      if(!r || r.__status) return;
-      if(r.rev !== DB_REV){
-        if(currentRoute === 'new'){
-          SYNC_PENDING = true; updateSyncBadge();   // لا نمسّ النموذج الجاري تعبئته
-        }else{
-          await reloadState(true);
-        }
-      }
-    }catch(e){ /* réseau coupé : on réessaiera */ }
-  }, 7000);
+  SYNC_TIMER=setInterval(pollSync,7000);
 }
 
 /* ---------------- شاشة كلمة المرور ---------------- */
