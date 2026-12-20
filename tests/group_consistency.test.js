@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const ctx=vm.createContext({window:{addEventListener(){}},console});
+vm.runInContext(fs.readFileSync('src/group.js','utf8')+`
+const DB={settings:{groupSeededV1:true}, companies:[{id:'ais',short:'AIS'},{id:'third',short:'Third'}],trackers:[],groupDocs:[]};
+const tracker=JSON.parse(JSON.stringify(DEFAULT_TRACKERS.find(t=>t.id==='trk_licenses')));tracker.rows=[];DB.trackers=[tracker];
+`,ctx);
+const run=s=>vm.runInContext(s,ctx);
+assert.equal(run("(()=>{const db={settings:{},trackers:[],groupDocs:[]};ensureGroupDefaultsOn(db);return db.trackers.length>0 && db.trackers.every(t=>t.rows.length===0) && db.groupDocs.length===0})()"),true);
+assert.equal(run("(()=>{const db={settings:{},trackers:[{id:'x',rows:[{id:'kept'}]}],groupDocs:[{id:'doc'}]};ensureGroupDefaultsOn(db);return db.trackers[0].rows[0].id==='kept' && db.groupDocs[0].id==='doc'})()"),true);
+run("DB.groupDocs=[{id:'a',category:'legal',companyId:'third',title:'A'}, {id:'b',category:'contract',companyId:'ais',title:'B'},{id:'shared',category:'legal',companyId:'all',title:'S'}]");
+assert.equal(run("groupDocUI.scope='third';groupDocUI.cat='legal';filteredGroupDocs().length"),2);
+assert.equal(run("groupDocUI.cat='contract';filteredGroupDocs({ignoreCategory:true}).length"),2);
+assert.equal(run("trackerCompanyFilterForRow(tracker,{__companyFilterId:'third'})"),'third');
+assert.equal(run("trackerUI.companyFilter='ais';rowMatchesTrackerCompanyFilter(tracker,{__companyFilterId:'third'})"),false);
+assert.equal(run("docToTrackerRow(tracker,{companyId:'third',title:'A'},{}).company"),'Third');
+assert.equal(run("trackerToDocFields(tracker,{docType:'A',__companyFilterId:'third'}, {category:'contract'}).category"),'contract');
+run("DB.groupDocs=[{id:'broken',category:'legal',title:'A',trackerId:'trk_licenses',trackerRowId:'missing'}]");
+assert.equal(run('trackerRowsWithUnlinkedDocs(tracker).length'),1);
+run("tracker.rows.push({id:'missing',docType:'A'})");
+assert.equal(run('trackerRowsWithUnlinkedDocs(tracker).length'),1);
+console.log('Group consistency tests passed');
