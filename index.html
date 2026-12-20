@@ -2800,8 +2800,8 @@ function ensureGroupDefaultsOn(db) {
   });
   let seededNow = false;
   if (!db.settings.groupSeededV1 && db.trackers.length === 0 && db.groupDocs.length === 0) {
-    db.trackers = JSON.parse(JSON.stringify(DEFAULT_TRACKERS));
-    db.groupDocs = JSON.parse(JSON.stringify(DEFAULT_GROUP_DOCS));
+    db.trackers = JSON.parse(JSON.stringify(DEFAULT_TRACKERS)).map(t => ({...t, rows:[]}));
+    db.groupDocs = [];
     db.settings.groupSeededV1 = true;
     seededNow = true;
   }
@@ -2999,9 +2999,13 @@ const TRACKER_COMPANY_FILTERS=[
   {id:'ais',label:'الصداقة المثالية لصناعة المواد الغذائية (مصنع الأبطال)'},
   {id:'all',label:'الكل — جدول موحّد'},
 ];
+function trackerCompanyFilters(){
+  const known = new Set(TRACKER_COMPANY_FILTERS.map(c=>c.id));
+  return [...TRACKER_COMPANY_FILTERS.filter(c=>c.id!=='all'), ...(DB.companies||[]).filter(c=>!known.has(c.id)).map(c=>({id:c.id,label:c.short||c.name||c.id})), TRACKER_COMPANY_FILTERS.find(c=>c.id==='all')];
+}
 function trackerCompanyFilterForRow(trk,row){
   const explicit=String(row.__companyFilterId||'');
-  if(TRACKER_COMPANY_FILTERS.some(x=>x.id===explicit)) return explicit;
+  if(trackerCompanyFilters().some(x=>x.id===explicit)) return explicit;
   const text=String(row.company||row.location||row.site||'');
   if(/الصداقة\s+الراقية|الراقية\s+قديما|الراقية\s+قديمًا/i.test(text)) return 'aisbm_legacy';
   if(/AIS\s*-\s*BM|AIS-BM|مواد\s+البناء|مواد\s+صحية|استيراد\s+مواد/i.test(text)) return 'aisbm';
@@ -3025,7 +3029,7 @@ function trackerRowsWithUnlinkedDocs(trk) {
   const rows = trk.rows || [];
   if (trk.id !== 'trk_licenses') return rows;
   const linkedIds = new Set((DB.trackers || []).flatMap(t => (t.rows || []).map(r => r.groupDocId).filter(Boolean)));
-  const virtual = (DB.groupDocs || []).filter(d => d.category === 'legal' && !d.supplierDelivery && !d.supplierLegalArchive && !d.trackerId && !d.trackingExcluded && !linkedIds.has(d.id))
+  const virtual = (DB.groupDocs || []).filter(d => d.category === 'legal' && !d.supplierDelivery && !d.supplierLegalArchive && !d.trackingExcluded && !linkedIds.has(d.id) && (!d.trackerId || (d.trackerId===trk.id && !(trk.rows||[]).some(r=>r.id===d.trackerRowId))))
     .map(d => ({...docToTrackerRow(trk, d, {}), id: 'unlinked:' + d.id, __unlinkedDocId: d.id}));
   return [...rows, ...virtual];
 }
@@ -3156,6 +3160,7 @@ function viewTrackers() {
 
   <!-- الورقة النموذجية الحية بترويسة الشركة -->
   <div class="exemplar-sheet">
+    <div class="no-print small muted" style="padding:10px 16px">سجلات المتابعة قد تكون مستقلة عن الأرشيف؛ وجود سجل لا يعني وجود ملف مرفق. قد تحتوي الأرشيفات القديمة على بيانات نموذجية أُضيفت عند التهيئة؛ يرجى التحقق منها. الحالة المكتوبة يدوياً لا تتغير تلقائياً حسب تاريخ الانتهاء.</div>
     ${renderDualHeaderHTML({
       title: trk.title || trk.name,
       subtitle: trk.subtitle || '',
@@ -3182,7 +3187,7 @@ function viewTrackers() {
                 <div class="row-actions" style="justify-content:center;flex-wrap:wrap">
                   ${r.__unlinkedDocId ? `<button class="btn btn-sm btn-green" data-unlinked-doc="${esc(r.__unlinkedDocId)}" title="فتح الوثيقة وربطها بالجدول">📎 فتح الوثيقة</button>` : `
                   ${isFleet ? `<button class="btn btn-sm" style="padding:3px 7px;font-size:11.5px" data-car-handover="${esc(r.id)}" title="إصدار محضر تسليم واستلام لهذه المركبة">📄 محضر</button>` : ''}
-                  <button class="btn btn-sm ${trackerDocForRow(trk,r)?'btn-green':''}" style="padding:3px 7px;font-size:11.5px" data-row-doc="${esc(r.id)}" title="إضافة أو تعديل ملف الوثائق المرتبط بهذا السجل">📎 ${trackerDocForRow(trk,r)?'ملف':'وثيقة'}</button>
+                  <button class="btn btn-sm ${trackerDocForRow(trk,r)?'btn-green':''}" style="padding:3px 7px;font-size:11.5px" data-row-doc="${esc(r.id)}" title="${trackerDocForRow(trk,r)?(trackerDocForRow(trk,r).fileData||trackerDocForRow(trk,r).externalUrl?'وثيقة مرتبطة مع مرفق أو رابط':'وثيقة مرتبطة دون مرفق أو رابط'):'لا توجد وثيقة مرتبطة — إضافة وثيقة'}">📎 ${trackerDocForRow(trk,r)?(trackerDocForRow(trk,r).fileData||trackerDocForRow(trk,r).externalUrl?'مرفق':'بطاقة وثيقة'):'إضافة وثيقة'}</button>
                   <button class="btn btn-sm" style="padding:3px 7px;font-size:11.5px" data-row-edit="${esc(r.id)}" title="تعديل">✎</button>
                   <button class="btn btn-sm" style="padding:3px 6px;font-size:11px" data-row-move="${esc(r.id)}:up" title="تحريك لأعلى">↑</button>
                   <button class="btn btn-sm" style="padding:3px 6px;font-size:11px" data-row-move="${esc(r.id)}:down" title="تحريك لأسفل">↓</button>
@@ -3347,6 +3352,7 @@ function trackerRowModal(trk, existingRow) {
                 <label>${esc(c.label)}${c.req ? ' <span class="req">*</span>' : ''}</label>
                 <select name="${esc(c.k)}">
                   <option value="">— اختر —</option>
+                  ${val && !opts.includes(val) ? `<option value="${esc(val)}" selected>${esc(val)}</option>` : ''}
                   ${opts.map(o => `<option value="${esc(o)}" ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}
                 </select>
               </div>`;
@@ -3360,7 +3366,7 @@ function trackerRowModal(trk, existingRow) {
           <div class="field span2">
             <label>الشركة / تصنيف السجل</label>
             <select name="__companyFilterId">
-              ${TRACKER_COMPANY_FILTERS.map(c=>`<option value="${c.id}" ${c.id===selectedCompany?'selected':''}>${esc(c.label)}</option>`).join('')}
+              ${trackerCompanyFilters().map(c=>`<option value="${c.id}" ${c.id===selectedCompany?'selected':''}>${esc(c.label)}</option>`).join('')}
             </select>
           </div>
           <div class="field span2">
@@ -3678,12 +3684,12 @@ function catMeta(id) {
   return GROUP_DOC_CATS.find(c => c.id === id) || { id, name: 'عام', icon: '📄' };
 }
 
-function filteredGroupDocs() {
+function filteredGroupDocs({ignoreCategory=false}={}) {
   ensureGroupDefaultsOn(DB);
   const q = groupDocUI.q.trim().toLowerCase();
   return (DB.groupDocs || []).filter(d => {
     if (d.supplierDelivery||d.supplierLegalArchive) return false;
-    if (groupDocUI.cat !== 'all' && d.category !== groupDocUI.cat) return false;
+    if (!ignoreCategory && groupDocUI.cat !== 'all' && d.category !== groupDocUI.cat) return false;
     if (groupDocUI.scope !== 'all') {
       const cid = d.companyId || 'all';
       // وثائق الشركة الخاصة + الوثائق المشتركة
@@ -3711,7 +3717,7 @@ const TRACKER_DOC_FIELD_MAP={
 const TRACKER_DOC_CATEGORY={trk_fleet:'contract',trk_licenses:'legal',trk_workers:'legal',trk_shipments:'tax_bank',trk_contracts:'contract',trk_daily:'tax_bank'};
 function trackerDocForRow(trk,row){
   if(!trk||!row) return null;
-  return (DB.groupDocs||[]).find(d=>!d.supplierDelivery&&((row.groupDocId&&d.id===row.groupDocId)||(d.trackerId===trk.id&&d.trackerRowId===row.id)))||null;
+  return (DB.groupDocs||[]).find(d=>!d.supplierDelivery&&!d.supplierLegalArchive&&((row.groupDocId&&d.id===row.groupDocId)||(d.trackerId===trk.id&&d.trackerRowId===row.id)))||null;
 }
 function companyIdFromTrackerRow(trk,row,fallback='all'){
   const explicit=String(row.__companyFilterId||'');
@@ -3733,7 +3739,7 @@ function trackerToDocFields(trk,row,doc={}){
   const authority=map.authority?String(row[map.authority]||'').trim():pick(['authority','party','entity','holder','port']);
   const issueDate=map.issueDate?String(row[map.issueDate]||''):pick(['issueDate','startDate','taskDate','eta']);
   const expiryDate=map.expiryDate?String(row[map.expiryDate]||''):pick(['expiryDate','dueDate','freeTimeEnd','passportExp','insurance','deadline']);
-  return {title:title||doc.title||trk.name,docNo,authority,issueDate,expiryDate,notes:String(Object.prototype.hasOwnProperty.call(row,'__notes')?row.__notes:(doc.notes||'')),companyId:companyIdFromTrackerRow(trk,row,doc.companyId||'all'),category:TRACKER_DOC_CATEGORY[trk.id]||doc.category||'legal'};
+  return {title:title||doc.title||trk.name,docNo,authority,issueDate,expiryDate,notes:String(Object.prototype.hasOwnProperty.call(row,'__notes')?row.__notes:(doc.notes||'')),companyId:companyIdFromTrackerRow(trk,row,doc.companyId||'all'),category:doc.category||TRACKER_DOC_CATEGORY[trk.id]||'legal'};
 }
 function docToTrackerRow(trk,doc,existingRow){
   const row={...(existingRow||{})}, map=TRACKER_DOC_FIELD_MAP[trk.id]||{};
@@ -3744,8 +3750,8 @@ function docToTrackerRow(trk,doc,existingRow){
   const companyCol=(trk.columns||[]).find(c=>c.k==='company');
   if(companyCol?.type==='select'){
     const options=companyCol.options||[];
-    const chosen=doc.companyId==='aisbm'?options.find(x=>/AIS-BM/i.test(x)):doc.companyId==='ais'?options.find(x=>/\bAIS\b/i.test(x)&&!/AIS-BM/i.test(x)):options.find(x=>/المجموعة|مشترك/i.test(x));
-    if(chosen) row.company=chosen;
+    const chosen=doc.companyId==='aisbm'?options.find(x=>/AIS-BM/i.test(x)):doc.companyId==='ais'?options.find(x=>/\bAIS\b/i.test(x)&&!/AIS-BM/i.test(x)):doc.companyId==='all'?options.find(x=>/المجموعة|مشترك/i.test(x)):null;
+    row.company=chosen || (doc.companyId && doc.companyId!=='all' ? companyLabel(doc.companyId).label : '');
   }
   const locationCol=(trk.columns||[]).find(c=>['location','site'].includes(c.k)&&c.type!=='select');
   if(locationCol) row[locationCol.k]=companyLabel(doc.companyId||'all').label;
@@ -3759,18 +3765,18 @@ function trackerLabel(id){return (DB.trackers||[]).find(t=>t.id===id)?.name||'ج
 
 function viewGroupDocs() {
   ensureGroupDefaultsOn(DB);
-  const all = (DB.groupDocs || []).filter(d => !d.supplierDelivery&&!d.supplierLegalArchive);
+  const all = filteredGroupDocs({ignoreCategory:true});
   const list = filteredGroupDocs();
-  const expiringCount = all.filter(d => {
+  const expiringCount = list.filter(d => {
     const st = expiryStatus(d.expiryDate).state;
     return st === 'expired' || st === 'soon';
   }).length;
-  const withFiles = all.filter(d => d.fileData || d.externalUrl).length;
+  const withFiles = list.filter(d => d.fileData || d.externalUrl).length;
   const groupLetters = (DB.letters || []).filter(l => {
     const t = TPL_BY_ID[l.tplId];
     return t && t.cat === 'group';
   });
-  const activeCo = activeCompany();
+  const activeCo = (DB.companies || []).find(c=>c.id===groupDocUI.scope) || activeCompany();
 
   return `
   <!-- بانر هوية الشركة بشعارها وترويستها -->
@@ -3778,7 +3784,7 @@ function viewGroupDocs() {
     ${renderCompanyHeaderHTML(activeCo, {
       title: 'وثائق الشركات — أرشيف كل شركة',
       subtitle: 'حفظ وثائق كل شركة على حدة: السجلات، العقود، التعميمات واللوائح — تُطبع بحسب شعار الشركة وترويستها',
-      metaLine: 'الشركة النشطة: ' + activeCo.short + ' — ' + activeCo.code,
+      metaLine: groupDocUI.scope==='all' ? 'عرض وثائق كل الشركات — الترويسة للشركة النشطة: ' + activeCo.short : 'فلترة وثائق الشركة: ' + activeCo.short + ' — ' + activeCo.code,
     })}
     <div style="padding:13px 18px;background:#f8fafd;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:9px;align-items:center">
       <button class="btn btn-primary" data-gdoc-add>+ إضافة وثيقة / ملف للشركة</button>
@@ -3792,10 +3798,10 @@ function viewGroupDocs() {
 
   <!-- إحصائيات سريعة -->
   <div class="stats" style="margin-bottom:14px">
-    <div class="stat"><div class="ico">🗂️</div><div><div class="v">${all.length}</div><div class="l">ملفات ووثائق الشركات</div></div></div>
+    <div class="stat"><div class="ico">🗂️</div><div><div class="v">${list.length}</div><div class="l">الوثائق المعروضة</div></div></div>
     <div class="stat gold"><div class="ico">⏰</div><div><div class="v">${expiringCount}</div><div class="l">وثائق قريبة التجديد أو منتهية</div></div></div>
     <div class="stat green"><div class="ico">📎</div><div><div class="v">${withFiles}</div><div class="l">مرفقات مصوّرة / روابط محفوظة</div></div></div>
-    <div class="stat red"><div class="ico">📢</div><div><div class="v">${groupLetters.length}</div><div class="l">تعميمات ومحاضر صادرة</div></div></div>
+    <div class="stat red"><div class="ico">📢</div><div><div class="v">${groupLetters.length}</div><div class="l">تعميمات ومحاضر صادرة (الإجمالي)</div></div></div>
   </div>
 
   <!-- شريط البحث والتصنيف -->
@@ -4081,7 +4087,10 @@ function groupDocModal(existing, trackerContext=null) {
     const choice=fd.trackerLink||'none';
     if(choice==='none') rec.trackingExcluded=true;
     let targetTracker=null,targetRow=null;
-    if(choice==='keep'&&oldTracker&&oldRow){targetTracker=oldTracker;targetRow=oldRow;}
+    if(choice==='keep'&&oldTracker){
+      targetTracker=oldTracker;
+      targetRow=oldRow||{...docToTrackerRow(oldTracker,rec,{}),id:'r-'+uid()};
+    }
     else if(choice.startsWith('create:')){
       const targetId=choice.slice(7);targetTracker=(DB.trackers||[]).find(t=>t.id===targetId)||null;
       if(targetTracker){
@@ -5147,7 +5156,7 @@ function renderCompanySwitch(routeName=''){
   }
   if(routeName==='trackers'){
     if(label) label.textContent='فلترة الجدول:';
-    const filters=TRACKER_COMPANY_FILTERS.map(c=>[c.id,c.label]);
+    const filters=trackerCompanyFilters().map(c=>[c.id,c.label]);
     sel.innerHTML=filters.map(([id,title])=>`<option value="${id}" ${id===trackerUI.companyFilter?'selected':''}>${esc(title)}</option>`).join('');
     sel.onchange=()=>{trackerUI.companyFilter=sel.value;render(currentRoute);};
     return;

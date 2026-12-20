@@ -607,7 +607,7 @@ function renderCompanySwitch(routeName=''){
   }
   if(routeName==='trackers'){
     if(label) label.textContent='فلترة الجدول:';
-    const filters=TRACKER_COMPANY_FILTERS.map(c=>[c.id,c.label]);
+    const filters=trackerCompanyFilters().map(c=>[c.id,c.label]);
     sel.innerHTML=filters.map(([id,title])=>`<option value="${id}" ${id===trackerUI.companyFilter?'selected':''}>${esc(title)}</option>`).join('');
     sel.onchange=()=>{trackerUI.companyFilter=sel.value;render(currentRoute);};
     return;
