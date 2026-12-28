@@ -15,6 +15,7 @@ async function persistDoc(kind, doc){ return doc; }
 async function persistDelete(){}
 async function persistSettings(patch){ Object.assign(DB.settings, patch); }
 function todayISO(){ return '2026-12-28'; }
+async function fileToDataURL(f){ return 'data:' + (f.type || 'application/octet-stream') + ';base64,QUJD'; }
 ` + fs.readFileSync('src/templates.js', 'utf8') + '\n' + fs.readFileSync('src/articles.js', 'utf8'), ctx);
 const run = s => vm.runInContext(s, ctx);
 
@@ -103,6 +104,14 @@ assert.match(articlesView, /قاعدة الأصناف|صنف في القاعدة
 assert.match(articlesView, /624000362027/, 'الباركود ظاهر في القائمة (أرقام مطبوعة كما أُدخلت)');
 assert.match(articlesView, /data-article-order=/, 'زر طلبية من الصنف حاضر');
 
+/* ---------- صور PDF: قبول، تحويل الصفحة الأولى، حفظ الأصل ---------- */
+assert.equal(run("ARTICLE_IMAGE_ACCEPT.includes('.pdf')"), true);
+assert.equal(run("isPdfImageFile({name:'packshot.PDF', type:''})"), true);
+assert.equal(run("isPdfImageFile({name:'pack.pdf', type:'application/pdf'})"), true);
+assert.equal(run("isPdfImageFile({name:'photo.jpg', type:'image/jpeg'})"), false);
+assert.match(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()], columns:orderArPresetColumns('sample')})"), /application\/pdf/, 'حقل صورة الطلبية يقبل PDF');
+run("renderPdfFirstPageToImageDataURL = async () => ({dataUrl:'data:image/jpeg;base64,UEFHR', numPages:3})");
+
 /* ---------- استيراد جدول (Word/Excel) بعناوين عربية ---------- */
 const imported = run(`parseSupplierOrderArTableText("اسم المنتج\\tالنكهة\\tباركود\\tالكمية\\tالوحدة\\nكرتون شيبس الأبطال حجم كبير\\tمشاوي\\t624000362027\\t8000\\tكرتون")`);
 assert.equal(imported.length, 1);
@@ -111,6 +120,18 @@ assert.equal(imported[0].sku, 'AIS-CHIP-BIG-01', 'مطابقة مع القاعد
 
 /* ---------- استيراد CSV لقاعدة الأصناف (إنشاء ثم تحديث بالـ SKU) ---------- */
 (async () => {
+  const pdfResult = await run("compressArticleImage({name:'packshot.pdf', type:'application/pdf', size:1024*1024, arrayBuffer: async () => new ArrayBuffer(8)})");
+  assert.equal(pdfResult.image, 'data:image/jpeg;base64,UEFHR', 'الصفحة الأولى محوّلة إلى صورة');
+  assert.equal(pdfResult.numPages, 3);
+  assert.equal(pdfResult.pdf.fileName, 'packshot.pdf', 'أصل PDF محفوظ للتنزيل');
+  assert.match(pdfResult.pdf.data, /^data:application\/pdf;base64,/);
+  const bigPdf = await run("compressArticleImage({name:'big.pdf', type:'application/pdf', size:6*1024*1024, arrayBuffer: async () => new ArrayBuffer(8)})");
+  assert.equal(bigPdf.pdf, null, 'PDF الأصلي أكبر من 5MB لا يُحفظ');
+  assert.equal(bigPdf.pdfTooBigToStore, true);
+  assert.equal(bigPdf.image, 'data:image/jpeg;base64,UEFHR', 'المصغّرة تبقى حتى مع PDF كبير');
+  const imgResult = await run("compressArticleImage({name:'photo.png', type:'image/png', size:2048})");
+  assert.match(imgResult.image, /^data:image\/png;base64,/, 'الصور العادية تعمل كالسابق');
+  assert.equal(imgResult.pdf, null);
   const csv = 'اسم المنتج,النكهة,الباركود,كود الصنف,التصنيف,الوحدة,الأبعاد\nعصير برتقال 1لتر,برتقال,629104150021,DRINK-ORA-01,مشروبات,كرتون,"30×20×15 سم"';
   const n1 = await run(`importArticlesCSV(${JSON.stringify(csv)})`);
   assert.equal(n1, 1);
