@@ -69,6 +69,7 @@ assert.match(tplBody, /<tfoot>/, 'المجموع في صف ذيل الجدول')
 assert.match(tplBody, /ord-ar-foot-total/, 'خلية المجموع تحت عمود الكمية');
 assert.equal(/ord-ar-total-box/.test(tplBody), false, 'لا صناديق مجاميع تحت الجدول بعد النقل');
 assert.match(tplBody, /colspan="5"/, 'في ذيل الطباعة: خلية المبلغ وحدها تحت الكمية والباقي مدمج فارغ');
+assert.match(tplBody, /ord-ar-foot-empty/, 'الخلية الفارغة المدمجة غير مرئية في الطباعة (لا تُرسم إلا خلية المجموع)');
 assert.match(run("TPL_BY_ID.supplier_order_ar.to(__v)"), /شركة الأرباح للطباعة والصناعة/);
 assert.equal(run("TPL_BY_ID.supplier_order_ar.code"), 'TLB');
 
@@ -122,6 +123,7 @@ assert.match(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()]})"), /<tf
 assert.equal(run("typeof updateOrderArEditorTotals"), 'function', 'تحديث مجاميع المحرّر أثناء الكتابة');
 assert.equal(run("typeof ordArGroupedFootCellsHTML"), 'function', 'تجميع خلايا الذيل الفارغة');
 assert.match(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()], columns:orderArPresetColumns('sample')})"), /colspan="6"/, 'في المحرّر: خلية الكمية وحدها والباقي مدمج');
+assert.match(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()], columns:orderArPresetColumns('sample')})"), /ord-ar-editor-foot-empty/, 'الخلية الفارغة المدمجة غير مرئية في المحرّر أيضاً');
 assert.equal(/ord-ar-editor-foot-label/.test(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()], columns:orderArPresetColumns('sample')})")), false, 'لا خلية ليبيل منفصلة للمجموع');
 assert.equal(run("ARTICLE_IMAGE_MAX_DIM"), 900, 'أكبر بُعد للصورة المحفوظة 900px');
 run("DB.articles[0].imagePdfData = 'data:application/pdf;base64,QUJD'");

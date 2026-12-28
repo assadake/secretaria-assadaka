@@ -369,9 +369,10 @@ function orderArCellHTML(key, item, index, values){
     default: return '—';
   }
 }
-function ordArGroupedFootCellsHTML(keys, totalCellsByKey){
+function ordArGroupedFootCellsHTML(keys, totalCellsByKey, emptyClass){
   let html = '', span = 0;
-  const flush = () => { if (span > 0) { html += span > 1 ? `<td colspan="${span}"></td>` : '<td></td>'; span = 0; } };
+  const cls = emptyClass ? ` class="${emptyClass}"` : '';
+  const flush = () => { if (span > 0) { html += span > 1 ? `<td${cls} colspan="${span}"></td>` : `<td${cls}></td>`; span = 0; } };
   (keys || []).forEach(k => {
     const cell = totalCellsByKey && totalCellsByKey[k];
     if (cell) { flush(); html += cell; } else span++;
@@ -394,7 +395,7 @@ function supplierOrderArBody(v, c){
   if (showQtyTotal) footTotals.quantity = `<td class="ord-ar-foot-total">مجموع الكمية: <b dir="ltr">${esc(fnum(qtyTotal))}</b></td>`;
   if (showAmountTotal && amountInTable) footTotals.amount = `<td class="ord-ar-foot-total">المبلغ الإجمالي: <b dir="ltr">${esc(fnum(Math.round(amountTotal * 100) / 100))} ${esc(values.currency || 'LYD')}</b></td>`;
   const footHTML = rows.length && Object.keys(footTotals).length
-    ? `<tfoot><tr>${ordArGroupedFootCellsHTML(columns.map(col => col.key), footTotals)}</tr></tfoot>`
+    ? `<tfoot><tr>${ordArGroupedFootCellsHTML(columns.map(col => col.key), footTotals, 'ord-ar-foot-empty')}</tr></tfoot>`
     : '';
 
   const headHTML = columns.map(col =>
@@ -520,7 +521,7 @@ function supplierOrderArItemsHTML(values){
   if (visible.some(col => col.key === 'quantity')) editorFootTotals.quantity = `<td class="ord-ar-editor-foot-cell"><b class="ord-ar-editor-qty-total" dir="ltr">${esc(fnum(editorQtyTotal))}</b></td>`;
   if (visible.some(col => col.key === 'amount')) editorFootTotals.amount = `<td class="ord-ar-editor-foot-cell"><b class="ord-ar-editor-amount-total" dir="ltr">${esc(fnum(Math.round(editorAmountTotal * 100) / 100))}</b></td>`;
   const footHTML = Object.keys(editorFootTotals).length
-    ? `<tfoot><tr>${ordArGroupedFootCellsHTML(['__article', ...visible.map(col => col.key), '__actions'], editorFootTotals)}</tr></tfoot>`
+    ? `<tfoot><tr>${ordArGroupedFootCellsHTML(['__article', ...visible.map(col => col.key), '__actions'], editorFootTotals, 'ord-ar-editor-foot-empty')}</tr></tfoot>`
     : '';
 
   return `<div class="field span2"><label>أصناف الطلبية <span class="req">*</span> <span class="small muted">(اختر من قاعدة الأصناف لتعبئة الصورة والباركود والأبعاد تلقائياً، أو اكتب يدوياً)</span></label>
