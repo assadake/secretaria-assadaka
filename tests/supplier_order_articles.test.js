@@ -104,12 +104,17 @@ assert.match(articlesView, /قاعدة الأصناف|صنف في القاعدة
 assert.match(articlesView, /624000362027/, 'الباركود ظاهر في القائمة (أرقام مطبوعة كما أُدخلت)');
 assert.match(articlesView, /data-article-order=/, 'زر طلبية من الصنف حاضر');
 
-/* ---------- صور PDF: قبول، تحويل الصفحة الأولى، حفظ الأصل ---------- */
+/* ---------- صور PDF: قبول، تحويل الصفحة الأولى، ضغط وحذف الأصل ---------- */
 assert.equal(run("ARTICLE_IMAGE_ACCEPT.includes('.pdf')"), true);
 assert.equal(run("isPdfImageFile({name:'packshot.PDF', type:''})"), true);
 assert.equal(run("isPdfImageFile({name:'pack.pdf', type:'application/pdf'})"), true);
 assert.equal(run("isPdfImageFile({name:'photo.jpg', type:'image/jpeg'})"), false);
 assert.match(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()], columns:orderArPresetColumns('sample')})"), /application\/pdf/, 'حقل صورة الطلبية يقبل PDF');
+assert.equal(run("ARTICLE_IMAGE_MAX_BYTES"), 200 * 1024, 'هدف ضغط الصورة 200 ك.ب');
+assert.equal(run("ARTICLE_IMAGE_MAX_DIM"), 900, 'أكبر بُعد للصورة المحفوظة 900px');
+run("DB.articles[0].imagePdfData = 'data:application/pdf;base64,QUJD'");
+run("ensureArticlesOn(DB)");
+assert.equal(run("DB.articles[0].imagePdfData"), undefined, 'أصل PDF القديم يُحذف من القاعدة');
 run("renderPdfFirstPageToImageDataURL = async () => ({dataUrl:'data:image/jpeg;base64,UEFHR', numPages:3})");
 
 /* ---------- استيراد جدول (Word/Excel) بعناوين عربية ---------- */
@@ -123,15 +128,15 @@ assert.equal(imported[0].sku, 'AIS-CHIP-BIG-01', 'مطابقة مع القاعد
   const pdfResult = await run("compressArticleImage({name:'packshot.pdf', type:'application/pdf', size:1024*1024, arrayBuffer: async () => new ArrayBuffer(8)})");
   assert.equal(pdfResult.image, 'data:image/jpeg;base64,UEFHR', 'الصفحة الأولى محوّلة إلى صورة');
   assert.equal(pdfResult.numPages, 3);
-  assert.equal(pdfResult.pdf.fileName, 'packshot.pdf', 'أصل PDF محفوظ للتنزيل');
-  assert.match(pdfResult.pdf.data, /^data:application\/pdf;base64,/);
+  assert.equal(pdfResult.pdfName, 'packshot.pdf', 'اسم ملف المصدر يُحفظ كمعلومة فقط');
+  assert.equal(pdfResult.pdfSize, 1024 * 1024, 'حجم ملف المصدر يُحفظ كمعلومة فقط');
+  assert.equal('pdf' in pdfResult, false, 'لا تُعاد بيانات PDF الأصلي أبداً');
   const bigPdf = await run("compressArticleImage({name:'big.pdf', type:'application/pdf', size:6*1024*1024, arrayBuffer: async () => new ArrayBuffer(8)})");
-  assert.equal(bigPdf.pdf, null, 'PDF الأصلي أكبر من 5MB لا يُحفظ');
-  assert.equal(bigPdf.pdfTooBigToStore, true);
-  assert.equal(bigPdf.image, 'data:image/jpeg;base64,UEFHR', 'المصغّرة تبقى حتى مع PDF كبير');
+  assert.equal(bigPdf.image, 'data:image/jpeg;base64,UEFHR', 'PDF كبير يُحوَّل أيضاً (الأصل لا يُخزَّن أصلاً)');
+  assert.equal(bigPdf.pdfName, 'big.pdf');
   const imgResult = await run("compressArticleImage({name:'photo.png', type:'image/png', size:2048})");
   assert.match(imgResult.image, /^data:image\/png;base64,/, 'الصور العادية تعمل كالسابق');
-  assert.equal(imgResult.pdf, null);
+  assert.equal(imgResult.pdfName, '');
   const csv = 'اسم المنتج,النكهة,الباركود,كود الصنف,التصنيف,الوحدة,الأبعاد\nعصير برتقال 1لتر,برتقال,629104150021,DRINK-ORA-01,مشروبات,كرتون,"30×20×15 سم"';
   const n1 = await run(`importArticlesCSV(${JSON.stringify(csv)})`);
   assert.equal(n1, 1);
