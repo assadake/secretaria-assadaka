@@ -369,6 +369,16 @@ function orderArCellHTML(key, item, index, values){
     default: return '—';
   }
 }
+function ordArGroupedFootCellsHTML(keys, totalCellsByKey){
+  let html = '', span = 0;
+  const flush = () => { if (span > 0) { html += span > 1 ? `<td colspan="${span}"></td>` : '<td></td>'; span = 0; } };
+  (keys || []).forEach(k => {
+    const cell = totalCellsByKey && totalCellsByKey[k];
+    if (cell) { flush(); html += cell; } else span++;
+  });
+  flush();
+  return html;
+}
 function supplierOrderArBody(v, c){
   const values = v || {};
   const columns = resolveOrderArColumns(values).filter(col => col.visible);
@@ -380,20 +390,18 @@ function supplierOrderArBody(v, c){
   const showAmountTotal = hasPrice && rows.length;
   const amountInTable = columns.some(col => col.key === 'amount');
   const showAmountBox = showAmountTotal && !amountInTable;
-  const footHTML = rows.length && (showQtyTotal || amountInTable)
-    ? `<tfoot><tr>${columns.map(col =>
-        col.key === 'quantity' && showQtyTotal
-          ? `<td class="ord-ar-foot-total">مجموع الكمية: <b dir="ltr">${esc(fnum(qtyTotal))}</b></td>`
-          : col.key === 'amount' && showAmountTotal
-            ? `<td class="ord-ar-foot-total">المبلغ الإجمالي: <b dir="ltr">${esc(fnum(Math.round(amountTotal * 100) / 100))} ${esc(values.currency || 'LYD')}</b></td>`
-            : '<td></td>').join('')}</tr></tfoot>`
+  const footTotals = {};
+  if (showQtyTotal) footTotals.quantity = `<td class="ord-ar-foot-total">مجموع الكمية: <b dir="ltr">${esc(fnum(qtyTotal))}</b></td>`;
+  if (showAmountTotal && amountInTable) footTotals.amount = `<td class="ord-ar-foot-total">المبلغ الإجمالي: <b dir="ltr">${esc(fnum(Math.round(amountTotal * 100) / 100))} ${esc(values.currency || 'LYD')}</b></td>`;
+  const footHTML = rows.length && Object.keys(footTotals).length
+    ? `<tfoot><tr>${ordArGroupedFootCellsHTML(columns.map(col => col.key), footTotals)}</tr></tfoot>`
     : '';
 
   const headHTML = columns.map(col =>
     `<th style="width:${esc(ORDER_AR_COLUMN_BY_KEY[col.key]?.width || '')}">${esc(col.label)}</th>`).join('');
   const bodyRows = rows.length ? rows.map((item, i) =>
     `<tr>${columns.map(col => `<td class="ord-ar-cell-${esc(col.key)}">${orderArCellHTML(col.key, item, i, values)}</td>`).join('')}</tr>`).join('')
-    : Array.from({length:5}, () => `<tr>${columns.map(() => '<td style="height:11mm">&nbsp;</td>').join('')}</tr>`).join('');
+    : Array.from({length:5}, () => `<tr>${columns.map(() => '<td style="height:9mm">&nbsp;</td>').join('')}</tr>`).join('');
 
   const terms = [];
   if (values.requestedDelivery) terms.push(`<p><b>تاريخ التسليم المطلوب:</b> ${fdate(values.requestedDelivery, 'long')}</p>`);
@@ -508,13 +516,11 @@ function supplierOrderArItemsHTML(values){
 
   const editorQtyTotal = items.reduce((sum, x) => sum + ordNum(x.quantity), 0);
   const editorAmountTotal = items.reduce((sum, x) => sum + ordNum(x.quantity) * ordNum(x.unitPrice), 0);
-  const footHTML = visible.some(col => col.key === 'quantity' || col.key === 'amount')
-    ? `<tfoot><tr><td class="ord-ar-editor-foot-label">المجموع</td>${visible.map(col =>
-        col.key === 'quantity'
-          ? `<td class="ord-ar-editor-foot-cell"><b class="ord-ar-editor-qty-total" dir="ltr">${esc(fnum(editorQtyTotal))}</b></td>`
-          : col.key === 'amount'
-            ? `<td class="ord-ar-editor-foot-cell"><b class="ord-ar-editor-amount-total" dir="ltr">${esc(fnum(Math.round(editorAmountTotal * 100) / 100))}</b></td>`
-            : '<td></td>').join('')}<td></td></tr></tfoot>`
+  const editorFootTotals = {};
+  if (visible.some(col => col.key === 'quantity')) editorFootTotals.quantity = `<td class="ord-ar-editor-foot-cell"><b class="ord-ar-editor-qty-total" dir="ltr">${esc(fnum(editorQtyTotal))}</b></td>`;
+  if (visible.some(col => col.key === 'amount')) editorFootTotals.amount = `<td class="ord-ar-editor-foot-cell"><b class="ord-ar-editor-amount-total" dir="ltr">${esc(fnum(Math.round(editorAmountTotal * 100) / 100))}</b></td>`;
+  const footHTML = Object.keys(editorFootTotals).length
+    ? `<tfoot><tr>${ordArGroupedFootCellsHTML(['__article', ...visible.map(col => col.key), '__actions'], editorFootTotals)}</tr></tfoot>`
     : '';
 
   return `<div class="field span2"><label>أصناف الطلبية <span class="req">*</span> <span class="small muted">(اختر من قاعدة الأصناف لتعبئة الصورة والباركود والأبعاد تلقائياً، أو اكتب يدوياً)</span></label>
