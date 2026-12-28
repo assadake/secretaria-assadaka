@@ -1075,6 +1075,15 @@ table.ord-ar-table td.ord-ar-cell-quantity{font-weight:800}
 .article-thumb-empty.big{width:120px;height:96px;font-size:38px}
 .article-modal-img{max-width:220px;max-height:160px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;display:block}
 .article-sec-title{font-size:13px;font-weight:800;color:var(--navy);border-bottom:1px solid var(--line);padding-bottom:4px;margin-top:6px}
+
+/* v1.9.3 — نافذة الإدخال المبسّط لطلبية المورد (شاشة كاملة) */
+.ord-ar-simple-modal{max-width:min(1500px,97vw);width:100%;height:96vh;max-height:96vh;display:flex;flex-direction:column;overflow:hidden}
+.ord-ar-simple-modal .modal-b{overflow:auto;flex:1}
+.ord-ar-simple-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;margin-bottom:10px}
+.ord-ar-simple-grid .span2{grid-column:span 2}
+.ord-ar-simple-notes{margin:4px 0 14px}
+.ord-ar-simple-total{font-weight:700;color:#1b7a43}
+@media (max-width:900px){.ord-ar-simple-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
 </head>
@@ -2250,7 +2259,7 @@ function supplierOrderArItemsHTML(values){
     <datalist id="ordArFlavorOptions">${flavors.map(f => `<option value="${esc(f)}">`).join('')}</datalist>
     <datalist id="ordArUnitOptions">${['كرتون','حبة','كيس','علبة','زجاجة','طن','كغ','لتر','طرد'].map(u => `<option value="${u}">`).join('')}</datalist>
 
-    <details class="ord-col-customizer" open>
+    <details class="ord-col-customizer">
       <summary>⚙ تخصيص أعمدة الجدول <span class="small muted">— إظهار / إخفاء، ترتيب، إعادة تسمية (تظهر في المعاينة فوراً وتُحفظ مع الطلبية)</span></summary>
       <div class="ord-col-presets">
         <button type="button" class="btn btn-sm" data-ord-col-preset="sample">مطابقة الطلبية المرفقة</button>
@@ -2273,6 +2282,7 @@ function supplierOrderArItemsHTML(values){
         <label class="btn btn-sm" style="margin:0">استيراد CSV<input id="ordArTableFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" style="display:none"></label>
         <button type="button" class="btn btn-sm" data-po-add>+ إضافة بند يدوياً</button>
         <button type="button" class="btn btn-sm btn-gold" data-ord-ar-sample>🧾 مثال: الطلبية المرفقة (5 × 8000)</button>
+        <button type="button" class="btn btn-sm btn-gold" data-ord-ar-simple-open>🗂️ إدخال مبسّط — نافذة كاملة</button>
       </div>
     </div>
     <div class="small muted mt8">تُنسخ بيانات الصنف (الاسم، النكهة، الباركود، الصورة، الأبعاد، الوزن، التغليف) من <b>قاعدة الأصناف</b> إلى الطلبية ويمكن تعديلها هنا دون المساس بالقاعدة.</div>
@@ -2441,6 +2451,8 @@ function bindSupplierOrderArComposer(){
     } catch(e) { if (typeof toast === 'function') toast(e.message || 'تعذّر قراءة الصورة', 'err'); }
   });
 
+  const simpleBtn = $('[data-ord-ar-simple-open]', form);
+  if (simpleBtn) simpleBtn.onclick = () => openSupplierOrderArSimple();
   const sampleBtn = $('[data-ord-ar-sample]', form);
   if (sampleBtn) sampleBtn.onclick = () => refreshWith(v => {
     v.items = orderArSampleItems();
@@ -2472,6 +2484,193 @@ function bindSupplierOrderArComposer(){
     const price = ordNum(row.querySelector('[data-po-field="unitPrice"]')?.value);
     amountEl.textContent = (qty > 0 && price > 0) ? fnum(Math.round(qty * price * 100) / 100) : '—';
   });
+}
+
+/* ---------- نافذة الإدخال المبسّط (شاشة كاملة): رأس الطلبية + جدول الأصناف ---------- */
+function openSupplierOrderArSimple(){
+  if (typeof document === 'undefined' || typeof currentValues !== 'function') return;
+  const tpl = (typeof TPL_BY_ID !== 'undefined' && TPL_BY_ID.supplier_order_ar) || null;
+  if (!tpl || document.getElementById('ordArSimpleBg')) return;
+  let state = {};
+  try { state = JSON.parse(JSON.stringify(currentValues() || {})); } catch(e) { state = {...(currentValues() || {})}; }
+  const headerFields = tpl.fields.filter(f => f.k !== 'notes');
+  const notesField = tpl.fields.find(f => f.k === 'notes');
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg ord-ar-simple-bg';
+  bg.id = 'ordArSimpleBg';
+  bg.innerHTML = `<div class="modal ord-ar-simple-modal">
+    <div class="modal-h"><h3>🧾 طلبية مورد — إدخال مبسّط</h3><div class="spacer"></div><span class="small muted">الرأس في الأعلى والجدول كاملاً في الأسفل — التعديل هنا يُطبَّق على النموذج</span><button type="button" class="btn btn-sm btn-icon" data-simple-cancel title="إغلاق دون تطبيق">✕</button></div>
+    <div class="modal-b">
+      <form id="ordArSimpleForm" class="ord-ar-simple-grid" onsubmit="return false">
+        ${headerFields.map(f => fieldHTML(f, state[f.k] ?? '')).join('')}
+      </form>
+      ${notesField ? `<details class="ord-ar-simple-notes"><summary>📝 ملاحظات وشروط الطلبية</summary><div id="ordArSimpleNotes">${fieldHTML(notesField, state[notesField.k] ?? '')}</div></details>` : ''}
+      <div id="ordArSimpleItems">${supplierOrderArItemsHTML(state)}</div>
+    </div>
+    <div class="modal-f">
+      <span class="ord-ar-simple-total" id="ordArSimpleTotal"></span>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-sm" data-simple-cancel>إلغاء</button>
+      <button type="button" class="btn" data-simple-apply>✓ تطبيق في النموذج</button>
+      <button type="button" class="btn btn-gold" data-simple-save>💾 حفظ وأرشفة</button>
+    </div>
+  </div>`;
+  document.body.appendChild(bg);
+  bg.classList.add('open');
+
+  const formEl = bg.querySelector('#ordArSimpleForm');
+  const supInput = formEl && formEl.querySelector('[name="supplierName"]');
+  if (supInput && typeof supplierNames === 'function') {
+    supInput.setAttribute('list', 'ordArSimpleSuppliers');
+    const dl = document.createElement('datalist'); dl.id = 'ordArSimpleSuppliers';
+    dl.innerHTML = supplierNames().map(n => `<option value="${esc(n)}">`).join('');
+    formEl.appendChild(dl);
+  }
+
+  const readModal = () => {
+    const v = {...state};
+    if (formEl) $$('input,select,textarea', formEl).forEach(el => { if (el.name) v[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
+    const notesInput = bg.querySelector('#ordArSimpleNotes [name="notes"]');
+    if (notesInput) v.notes = notesInput.value;
+    v.items = $$('.po-item-row', bg).map(row => normalizeOrderArItem(Object.fromEntries($$('[data-po-field]', row).map(el => [el.dataset.poField, el.value]))));
+    const cols = readOrderArColumnsFromDOM(bg);
+    if (cols) v.columns = normalizeOrderArColumns(cols);
+    return v;
+  };
+  const updateTotal = () => {
+    const el = bg.querySelector('#ordArSimpleTotal'); if (!el) return;
+    const total = $$('.po-item-row', bg).reduce((sum, row) => sum + ordNum(row.querySelector('[data-po-field="quantity"]')?.value), 0);
+    el.textContent = total > 0 ? `مجموع الكمية: ${typeof fnum === 'function' ? fnum(total) : total}` : '';
+  };
+  const rerenderItems = () => {
+    state = readModal();
+    bg.querySelector('#ordArSimpleItems').innerHTML = supplierOrderArItemsHTML(state);
+    bindModalItems();
+    updateTotal();
+  };
+  const importIntoModal = text => {
+    const items = parseSupplierOrderArTableText(text);
+    if (!items.length) { toast('لم يتم العثور على صفوف في الجدول', 'err'); return; }
+    state = readModal(); state.items = items; rerenderItems();
+    toast(`تم إدراج ${items.length} بنداً`);
+  };
+  function bindModalItems(){
+    $$('[data-ord-ar-simple-open]', bg).forEach(b => b.remove());
+    $$('[data-po-add]', bg).forEach(btn => btn.onclick = () => { state = readModal(); state.items = [...(state.items || []), emptyOrderArItem()]; rerenderItems(); });
+    $$('[data-po-remove]', bg).forEach(btn => btn.onclick = () => {
+      state = readModal();
+      const items = (state.items || []).map(normalizeOrderArItem);
+      if (items.length <= 1) state.items = [emptyOrderArItem()];
+      else { items.splice(Number(btn.dataset.poRemove), 1); state.items = items; }
+      rerenderItems();
+    });
+    $$('.ord-ar-article-select', bg).forEach(sel => sel.onchange = () => {
+      const row = sel.closest('tr'); const idx = row ? Number(row.dataset.rowIndex) : -1;
+      const article = articleById(sel.value);
+      if (!article || idx < 0) return;
+      state = readModal();
+      const items = (state.items || []).map(normalizeOrderArItem);
+      const current = items[idx] || emptyOrderArItem();
+      items[idx] = articleToOrderItem(article, {quantity: current.quantity, unitPrice: current.unitPrice, itemNotes: current.itemNotes});
+      state.items = items;
+      if (!String(state.supplierName || '').trim() && article.defaultSupplier) {
+        state.supplierName = article.defaultSupplier;
+        const sup = formEl && formEl.querySelector('[name="supplierName"]'); if (sup) sup.value = article.defaultSupplier;
+      }
+      rerenderItems();
+      toast('تمت تعبئة الصنف من قاعدة الأصناف');
+    });
+    $$('[data-ord-col-visible]', bg).forEach(el => el.onchange = () => rerenderItems());
+    $$('[data-ord-col-label]', bg).forEach(el => el.onchange = () => rerenderItems());
+    $$('[data-ord-col-move]', bg).forEach(btn => btn.onclick = () => {
+      const [key, deltaRaw] = String(btn.dataset.ordColMove).split('|');
+      const delta = Number(deltaRaw);
+      state = readModal();
+      const cols = resolveOrderArColumns(state);
+      const idx = cols.findIndex(c => c.key === key); const next = idx + delta;
+      if (idx < 0 || next < 0 || next >= cols.length) return;
+      [cols[idx], cols[next]] = [cols[next], cols[idx]];
+      state.columns = cols; rerenderItems();
+    });
+    $$('[data-ord-col-preset]', bg).forEach(btn => btn.onclick = () => { state = readModal(); state.columns = orderArPresetColumns(btn.dataset.ordColPreset); rerenderItems(); });
+    const saveDefault = bg.querySelector('[data-ord-col-save-default]');
+    if (saveDefault) saveDefault.onclick = async () => {
+      const cols = readModal().columns;
+      try { await persistSettings({supplierOrderColumns: cols}); toast('حُفظت أعمدة الجدول كافتراضي لجميع طلبيات الموردين'); }
+      catch(e) { toast('تعذّر حفظ التخصيص الافتراضي', 'err'); }
+    };
+    const sampleBtn = bg.querySelector('[data-ord-ar-sample]');
+    if (sampleBtn) sampleBtn.onclick = () => {
+      state = readModal();
+      state.items = orderArSampleItems();
+      if (!String(state.supplierName || '').trim()) state.supplierName = 'شركة الأرباح للطباعة والصناعة';
+      if (!String(state.orderNo || '').trim()) state.orderNo = '202607';
+      if (!String(state.currency || '').trim()) state.currency = 'LYD';
+      state.columns = orderArPresetColumns('sample');
+      ['supplierName','orderNo','currency'].forEach(k => { const inp = formEl && formEl.querySelector(`[name="${k}"]`); if (inp) inp.value = state[k] || ''; });
+      rerenderItems();
+    };
+    const importBtn = bg.querySelector('[data-ord-ar-import]');
+    if (importBtn) importBtn.onclick = () => importIntoModal(bg.querySelector('#ordArTablePaste')?.value || '');
+    const fileInput = bg.querySelector('#ordArTableFile');
+    if (fileInput) fileInput.onchange = () => {
+      const file = fileInput.files && fileInput.files[0]; if (!file) return;
+      if (file.size > 2 * 1024 * 1024) { toast('حجم ملف CSV يتجاوز 2 ميغابايت', 'err'); fileInput.value = ''; return; }
+      const reader = new FileReader();
+      reader.onload = () => importIntoModal(String(reader.result || ''));
+      reader.onerror = () => toast('تعذّرت قراءة ملف CSV', 'err');
+      reader.readAsText(file); fileInput.value = '';
+    };
+  }
+  bg.addEventListener('change', async event => {
+    const input = event.target;
+    if (!input || !input.classList || !input.classList.contains('ord-ar-image-input')) return;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    const row = input.closest('tr');
+    try {
+      const result = await compressArticleImage(file);
+      const dataUrl = result.image;
+      const hidden = row && row.querySelector('[data-po-field="imageImg"]');
+      if (hidden) hidden.value = dataUrl;
+      const cell = row && row.querySelector('.ord-ar-thumb-cell');
+      if (cell) cell.innerHTML = `<img class="ord-ar-row-thumb" src="${esc(dataUrl)}" alt="">
+        <label class="btn btn-sm ord-ar-img-btn" title="استبدال الصورة">🖼<input type="file" class="ord-ar-image-input" accept="${ARTICLE_IMAGE_ACCEPT}" style="display:none"></label>
+        <input type="hidden" data-po-field="imageImg" value="${esc(dataUrl)}">`;
+      if (result.pdfName) toast(`تم تحويل الصفحة الأولى من ملف PDF (${result.numPages} صفحة) إلى صورة مضغوطة`);
+    } catch(e) { toast(e.message || 'تعذّر قراءة الصورة', 'err'); }
+  });
+  bg.addEventListener('input', event => {
+    const field = event.target && event.target.dataset ? event.target.dataset.poField : '';
+    const row = event.target && event.target.closest ? event.target.closest('tr') : null;
+    if (!row) return;
+    if (field === 'quantity' || field === 'unitPrice') {
+      const amountEl = row.querySelector('[data-ord-amount]');
+      if (amountEl) {
+        const qty = ordNum(row.querySelector('[data-po-field="quantity"]')?.value);
+        const price = ordNum(row.querySelector('[data-po-field="unitPrice"]')?.value);
+        amountEl.textContent = (qty > 0 && price > 0) ? fnum(Math.round(qty * price * 100) / 100) : '—';
+      }
+    }
+    updateTotal();
+  });
+  const closeModal = () => { bg.classList.remove('open'); bg.remove(); };
+  const applyToComposer = save => {
+    state = readModal();
+    if (state.items && state.items.length) state.items = state.items.map(normalizeOrderArItem);
+    composerState.values = state;
+    closeModal();
+    if (typeof render === 'function') render('new');
+    if (save && typeof saveLetter === 'function') saveLetter('archived');
+    else toast('طُبِّقت التعديلات على النموذج');
+  };
+  $$('[data-simple-cancel]', bg).forEach(btn => btn.onclick = closeModal);
+  const applyBtn = bg.querySelector('[data-simple-apply]'); if (applyBtn) applyBtn.onclick = () => applyToComposer(false);
+  const saveBtn = bg.querySelector('[data-simple-save]'); if (saveBtn) saveBtn.onclick = () => applyToComposer(true);
+  bg.addEventListener('click', event => { if (event.target === bg) closeModal(); });
+  bindModalItems();
+  updateTotal();
 }
 
 /* ---------- استيراد جدول بنود من Word / Excel / CSV ---------- */
@@ -6132,7 +6331,7 @@ function beginLetterDocumentImport(file){openDocumentReader(file,text=>reviewLet
    نظام المراسلات وأرشفة الخطابات — السكرتارية
    ============================================================ */
 const STORE_KEY = 'sirr_secretariat_v2';
-const APP_VER = '1.9.2';
+const APP_VER = '1.9.3';
 
 /* ============================================================
    وضع التشغيل: خادم مشترك (API) أو ملف محلي (localStorage)
