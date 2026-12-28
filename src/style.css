@@ -1078,3 +1078,19 @@ table.ord-ar-table tfoot td{background:#dcefd2;border:1px solid #9db98f;font-wei
 .ord-ar-editor-table tfoot td{background:#f2f7ee;border-top:2px solid #1b7a43}
 .ord-ar-editor-foot-label{font-weight:800;color:#1b7a43;text-align:left;white-space:nowrap}
 .ord-ar-editor-foot-cell{text-align:center}
+
+/* v1.9.5 — طباعة الطلبية على صفحة واحدة (بدون صفحة ثانية فارغة) */
+@media print{
+  table.ord-ar-table{font-size:10pt;line-height:1.4;margin:2mm 0 2mm}
+  table.ord-ar-table th{padding:4px 6px}
+  table.ord-ar-table td{padding:2.5px 6px}
+  table.ord-ar-table .ord-ar-img{height:11mm}
+  table.ord-ar-table .barcode-wrap svg{height:9mm}
+  .ord-ar-title{margin:0 0 3mm}
+  .ord-ar-title-main{font-size:26pt}
+  body.printing .sheet:has(.ord-ar-table) .sheet-content{padding-top:calc(var(--hpad, 28mm) + 4mm) !important;padding-bottom:calc(var(--bpad, 46mm) + 2mm) !important;font-size:11pt;line-height:1.6}
+  body.printing .sheet:has(.ord-ar-table) .l-meta{margin-bottom:5mm}
+  body.printing .sheet:has(.ord-ar-table) .l-to{margin-bottom:3mm}
+  body.printing .sheet:has(.ord-ar-table) .l-subject{margin-bottom:4mm}
+  body.printing .sheet:has(.ord-ar-table) .l-sign{margin-top:6mm}
+}
