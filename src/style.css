@@ -1072,3 +1072,9 @@ table.ord-ar-table td.ord-ar-cell-quantity{font-weight:800}
 .ord-ar-simple-notes{margin:4px 0 14px}
 .ord-ar-simple-total{font-weight:700;color:#1b7a43}
 @media (max-width:900px){.ord-ar-simple-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v1.9.4 — المجموع تحت عمود الكمية مباشرة (ذيل الجدول) */
+table.ord-ar-table tfoot td{background:#dcefd2;border:1px solid #9db98f;font-weight:800;color:#213c1c}
+.ord-ar-editor-table tfoot td{background:#f2f7ee;border-top:2px solid #1b7a43}
+.ord-ar-editor-foot-label{font-weight:800;color:#1b7a43;text-align:left;white-space:nowrap}
+.ord-ar-editor-foot-cell{text-align:center}

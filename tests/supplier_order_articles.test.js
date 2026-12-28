@@ -65,6 +65,9 @@ assert.match(tplBody, /كرتون شيبس الأبطال حجم كبير/);
 assert.match(tplBody, /مشاوي/);
 assert.match(tplBody, /جبنة حارة \(فلفل\)/);
 assert.match(tplBody, /40,000/, 'مجموع الكمية 40000');
+assert.match(tplBody, /<tfoot>/, 'المجموع في صف ذيل الجدول');
+assert.match(tplBody, /ord-ar-foot-total/, 'خلية المجموع تحت عمود الكمية');
+assert.equal(/ord-ar-total-box/.test(tplBody), false, 'لا صناديق مجاميع تحت الجدول بعد النقل');
 assert.match(run("TPL_BY_ID.supplier_order_ar.to(__v)"), /شركة الأرباح للطباعة والصناعة/);
 assert.equal(run("TPL_BY_ID.supplier_order_ar.code"), 'TLB');
 
@@ -114,6 +117,8 @@ assert.equal(run("ARTICLE_IMAGE_MAX_BYTES"), 200 * 1024, 'هدف ضغط الصو
 assert.equal(run("typeof openSupplierOrderArSimple"), 'function', 'نافذة الإدخال المبسّط معرفة');
 assert.match(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()]})"), /data-ord-ar-simple-open/, 'زر النافذة المبسّطة حاضر في شريط الجدول');
 assert.equal(/ord-col-customizer" open/.test(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()]})")), false, 'مخصّص الأعمدة مطويّ افتراضياً (واجهة أخفّ)');
+assert.match(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()]})"), /<tfoot>[\s\S]*ord-ar-editor-qty-total/, 'مجموع المحرّر في ذيل الجدول تحت الكمية');
+assert.equal(run("typeof updateOrderArEditorTotals"), 'function', 'تحديث مجاميع المحرّر أثناء الكتابة');
 assert.equal(run("ARTICLE_IMAGE_MAX_DIM"), 900, 'أكبر بُعد للصورة المحفوظة 900px');
 run("DB.articles[0].imagePdfData = 'data:application/pdf;base64,QUJD'");
 run("ensureArticlesOn(DB)");

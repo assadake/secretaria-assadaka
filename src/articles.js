@@ -378,6 +378,16 @@ function supplierOrderArBody(v, c){
   const amountTotal = rows.reduce((sum, x) => sum + ordNum(x.quantity) * ordNum(x.unitPrice), 0);
   const showQtyTotal = columns.some(col => col.key === 'quantity') && rows.length;
   const showAmountTotal = hasPrice && rows.length;
+  const amountInTable = columns.some(col => col.key === 'amount');
+  const showAmountBox = showAmountTotal && !amountInTable;
+  const footHTML = rows.length && (showQtyTotal || amountInTable)
+    ? `<tfoot><tr>${columns.map(col =>
+        col.key === 'quantity' && showQtyTotal
+          ? `<td class="ord-ar-foot-total">مجموع الكمية: <b dir="ltr">${esc(fnum(qtyTotal))}</b></td>`
+          : col.key === 'amount' && showAmountTotal
+            ? `<td class="ord-ar-foot-total">المبلغ الإجمالي: <b dir="ltr">${esc(fnum(Math.round(amountTotal * 100) / 100))} ${esc(values.currency || 'LYD')}</b></td>`
+            : '<td></td>').join('')}</tr></tfoot>`
+    : '';
 
   const headHTML = columns.map(col =>
     `<th style="width:${esc(ORDER_AR_COLUMN_BY_KEY[col.key]?.width || '')}">${esc(col.label)}</th>`).join('');
@@ -405,10 +415,10 @@ function supplierOrderArBody(v, c){
     <table class="ord-ar-table">
       <thead><tr>${headHTML}</tr></thead>
       <tbody>${bodyRows}</tbody>
+      ${footHTML}
     </table>
-    ${(showQtyTotal || showAmountTotal) ? `<div class="ord-ar-totals">
-      ${showQtyTotal ? `<span class="ord-ar-total-box">مجموع الكمية: <b dir="ltr">${esc(fnum(qtyTotal))}</b></span>` : ''}
-      ${showAmountTotal ? `<span class="ord-ar-total-box ord-ar-total-amount">المبلغ الإجمالي: <b dir="ltr">${esc(fnum(Math.round(amountTotal * 100) / 100))} ${esc(values.currency || 'LYD')}</b></span>` : ''}
+    ${showAmountBox ? `<div class="ord-ar-totals">
+      <span class="ord-ar-total-box ord-ar-total-amount">المبلغ الإجمالي: <b dir="ltr">${esc(fnum(Math.round(amountTotal * 100) / 100))} ${esc(values.currency || 'LYD')}</b></span>
     </div>` : ''}
     ${terms.join('')}`;
 }
@@ -442,6 +452,20 @@ function orderArEditorCellHTML(key, item, i){
     case 'itemNotes': return inp('itemNotes', item.itemNotes, 'style="min-width:130px"');
     default: return '';
   }
+}
+function updateOrderArEditorTotals(scope){
+  if (typeof document === 'undefined') return;
+  const root = scope && scope.querySelectorAll ? scope : document;
+  const rows = [...root.querySelectorAll('.po-item-row')];
+  if (!rows.length) return;
+  let qty = 0, amt = 0;
+  rows.forEach(row => {
+    const q = ordNum(row.querySelector('[data-po-field="quantity"]')?.value);
+    const pr = ordNum(row.querySelector('[data-po-field="unitPrice"]')?.value);
+    qty += q; amt += q * pr;
+  });
+  root.querySelectorAll('.ord-ar-editor-qty-total').forEach(el => { el.textContent = fnum(qty); });
+  root.querySelectorAll('.ord-ar-editor-amount-total').forEach(el => { el.textContent = fnum(Math.round(amt * 100) / 100); });
 }
 function supplierOrderArItemsHTML(values){
   const v = values || {};
@@ -482,6 +506,17 @@ function supplierOrderArItemsHTML(values){
     </tr>`;
   }).join('');
 
+  const editorQtyTotal = items.reduce((sum, x) => sum + ordNum(x.quantity), 0);
+  const editorAmountTotal = items.reduce((sum, x) => sum + ordNum(x.quantity) * ordNum(x.unitPrice), 0);
+  const footHTML = visible.some(col => col.key === 'quantity' || col.key === 'amount')
+    ? `<tfoot><tr><td class="ord-ar-editor-foot-label">المجموع</td>${visible.map(col =>
+        col.key === 'quantity'
+          ? `<td class="ord-ar-editor-foot-cell"><b class="ord-ar-editor-qty-total" dir="ltr">${esc(fnum(editorQtyTotal))}</b></td>`
+          : col.key === 'amount'
+            ? `<td class="ord-ar-editor-foot-cell"><b class="ord-ar-editor-amount-total" dir="ltr">${esc(fnum(Math.round(editorAmountTotal * 100) / 100))}</b></td>`
+            : '<td></td>').join('')}<td></td></tr></tfoot>`
+    : '';
+
   return `<div class="field span2"><label>أصناف الطلبية <span class="req">*</span> <span class="small muted">(اختر من قاعدة الأصناف لتعبئة الصورة والباركود والأبعاد تلقائياً، أو اكتب يدوياً)</span></label>
     <datalist id="ordArNameOptions">${pool.map(a => `<option value="${esc(a.name)}">`).join('')}</datalist>
     <datalist id="ordArFlavorOptions">${flavors.map(f => `<option value="${esc(f)}">`).join('')}</datalist>
@@ -501,7 +536,7 @@ function supplierOrderArItemsHTML(values){
 
     <div class="table-wrap"><table class="tbl ord-ar-editor-table"><thead><tr>
       <th>الصنف من القاعدة</th>${visible.map(col => `<th>${esc(col.label)}</th>`).join('')}<th></th>
-    </tr></thead><tbody>${rowsHTML}</tbody></table></div>
+    </tr></thead><tbody>${rowsHTML}</tbody>${footHTML}</table></div>
 
     <div class="field mt8"><label>إدراج جدول من Word أو Excel</label>
       <textarea id="ordArTablePaste" rows="3" placeholder="الصق خلايا الجدول هنا — الأعمدة: اسم المنتج، النكهة، الباركود، الكمية، الوحدة، كود الصنف… (يمكن إرفاق سطر عناوين بالعربية أو الإنجليزية)"></textarea>
@@ -706,11 +741,12 @@ function bindSupplierOrderArComposer(){
     const field = event.target && event.target.dataset ? event.target.dataset.poField : '';
     if (field !== 'quantity' && field !== 'unitPrice') return;
     const row = event.target.closest('tr');
-    const amountEl = row && row.querySelector('[data-ord-amount]');
-    if (!amountEl) return;
+    if (!row) return;
     const qty = ordNum(row.querySelector('[data-po-field="quantity"]')?.value);
     const price = ordNum(row.querySelector('[data-po-field="unitPrice"]')?.value);
-    amountEl.textContent = (qty > 0 && price > 0) ? fnum(Math.round(qty * price * 100) / 100) : '—';
+    const amountEl = row.querySelector('[data-ord-amount]');
+    if (amountEl) amountEl.textContent = (qty > 0 && price > 0) ? fnum(Math.round(qty * price * 100) / 100) : '—';
+    updateOrderArEditorTotals(form);
   });
 }
 
@@ -736,7 +772,6 @@ function openSupplierOrderArSimple(){
       <div id="ordArSimpleItems">${supplierOrderArItemsHTML(state)}</div>
     </div>
     <div class="modal-f">
-      <span class="ord-ar-simple-total" id="ordArSimpleTotal"></span>
       <div class="spacer"></div>
       <button type="button" class="btn btn-sm" data-simple-cancel>إلغاء</button>
       <button type="button" class="btn" data-simple-apply>✓ تطبيق في النموذج</button>
@@ -765,11 +800,7 @@ function openSupplierOrderArSimple(){
     if (cols) v.columns = normalizeOrderArColumns(cols);
     return v;
   };
-  const updateTotal = () => {
-    const el = bg.querySelector('#ordArSimpleTotal'); if (!el) return;
-    const total = $$('.po-item-row', bg).reduce((sum, row) => sum + ordNum(row.querySelector('[data-po-field="quantity"]')?.value), 0);
-    el.textContent = total > 0 ? `مجموع الكمية: ${typeof fnum === 'function' ? fnum(total) : total}` : '';
-  };
+  const updateTotal = () => updateOrderArEditorTotals(bg);
   const rerenderItems = () => {
     state = readModal();
     bg.querySelector('#ordArSimpleItems').innerHTML = supplierOrderArItemsHTML(state);
