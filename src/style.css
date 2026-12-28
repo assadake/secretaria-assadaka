@@ -1005,3 +1005,61 @@ body.nav-open{overflow:hidden}
 .report-no-logo,.report-company-no-image{font-size:10px;color:#64748b;text-align:center;padding:6px}
 .report-all-companies .dual-center{margin-bottom:4px}
 @media print{.report-company-logo img{height:17mm}.report-company-logo{flex-basis:35mm;max-width:65mm}.report-company-logos{gap:3mm;margin-bottom:2mm}}
+
+/* ============================================================
+   طلبية المورد العربية + قاعدة الأصناف (v1.9.0)
+   ============================================================ */
+.ord-ar-title{text-align:center;margin:2mm 0 5mm;line-height:1.25}
+.ord-ar-title-main{font-size:30pt;font-weight:800;color:#152a1e;letter-spacing:1px}
+.ord-ar-no{font-size:12pt;font-weight:800;color:#c0161d;letter-spacing:3px;margin-top:1mm;font-family:Consolas,monospace}
+table.ord-ar-table{width:100%;border-collapse:collapse;font-size:10.5pt;line-height:1.55;margin:4mm 0 3mm}
+table.ord-ar-table th{background:#dcefd2;color:#213c1c;border:1px solid #9db98f;padding:6px 7px;text-align:center;font-weight:800;white-space:nowrap}
+table.ord-ar-table td{border:1px solid #a9c19a;padding:4px 7px;text-align:center;vertical-align:middle;background:#fff}
+table.ord-ar-table tbody tr:nth-child(even) td{background:#f3f9ec}
+table.ord-ar-table td.ord-ar-cell-name{text-align:right;font-weight:700;min-width:38mm}
+table.ord-ar-table td.ord-ar-cell-flavor{font-weight:700}
+table.ord-ar-table td.ord-ar-cell-quantity{font-weight:800}
+.ord-ar-img{width:27mm;height:14mm;object-fit:contain;display:block;margin:0 auto}
+.ord-ar-img-empty{font-size:16pt;color:#9db98f;display:inline-block}
+.ord-ar-cur{font-size:8.5pt;color:#4a6350;font-weight:600}
+.ord-ar-totals{display:flex;gap:4mm;flex-wrap:wrap;margin:0 0 5mm}
+.ord-ar-total-box{background:#e2efda;border:1px solid #9db98f;border-radius:6px;padding:4px 14px;font-size:11pt;font-weight:700;color:#213c1c}
+.ord-ar-total-box b{font-size:12pt}
+@media print{
+  table.ord-ar-table thead{display:table-header-group}
+  table.ord-ar-table tr{break-inside:avoid;page-break-inside:avoid}
+  .ord-ar-title-main{color:#152a1e !important}
+}
+
+/* الباركود */
+.barcode-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:1px;direction:ltr;max-width:100%}
+.barcode-wrap svg{width:34mm;height:10mm;display:block}
+.barcode-num{font-family:Consolas,'Courier New',monospace;font-size:8pt;letter-spacing:1.5px;color:#111;line-height:1.2;white-space:nowrap}
+.article-barcode-cell .barcode-wrap svg{width:30mm;height:9mm}
+.article-barcode-preview{margin-top:6px;background:#fff;border:1px dashed #cfd9ea;border-radius:8px;padding:8px 10px;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.article-barcode-preview .barcode-wrap svg{width:52mm;height:13mm}
+
+/* تخصيص أعمدة الطلبية */
+.ord-col-customizer{border:1px solid var(--line);border-radius:10px;background:#f8fafd;padding:10px 12px;margin-bottom:12px}
+.ord-col-customizer summary{cursor:pointer;font-weight:700;font-size:13px;color:#22334b}
+.ord-col-presets{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.ord-col-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px}
+.ord-col-row{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid #e3e8f1;border-radius:8px;padding:6px 8px}
+.ord-col-row input[type=text]{flex:1;min-width:0;border:1px solid #dbe2ee;border-radius:7px;padding:6px 8px;font-size:12.5px}
+.ord-col-check{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap}
+.ord-col-check input{width:auto}
+.ord-col-move{display:inline-flex;gap:4px}
+.ord-ar-editor-table td{vertical-align:top}
+.ord-ar-editor-table input,.ord-ar-editor-table select{border:1px solid #dbe2ee;border-radius:7px;padding:6px 8px;font-size:12.5px;background:#fff}
+.ord-ar-thumb-cell{display:inline-flex;align-items:center;gap:6px}
+.ord-ar-row-thumb{width:46px;height:34px;object-fit:contain;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px}
+.ord-ar-row-thumb-empty{display:inline-grid;place-items:center;width:46px;height:34px;background:var(--soft);border:1px dashed #cfd9ea;border-radius:6px;font-size:16px}
+.ord-ar-img-btn{padding:5px 8px}
+
+/* قاعدة الأصناف */
+.articles-table td{vertical-align:top}
+.article-thumb{width:68px;height:54px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px;display:block}
+.article-thumb-empty{display:inline-grid;place-items:center;width:68px;height:54px;background:var(--soft);border:1px dashed #cfd9ea;border-radius:8px;font-size:22px}
+.article-thumb-empty.big{width:120px;height:96px;font-size:38px}
+.article-modal-img{max-width:220px;max-height:160px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;display:block}
+.article-sec-title{font-size:13px;font-weight:800;color:var(--navy);border-bottom:1px solid var(--line);padding-bottom:4px;margin-top:6px}

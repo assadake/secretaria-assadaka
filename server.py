@@ -41,7 +41,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(APP_DIR, 'config.json')
-APP_VERSION = '1.8.3'
+APP_VERSION = '1.9.0'
 
 # ---- mise à jour de l'application (depuis l'interface locale) ----
 UPDATE_ALLOWED = {'index.html', 'secretariat.html', 'server.py'}
@@ -135,6 +135,7 @@ DOC_KIND_MAP = {
     'credit': 'credits',
     'group_doc': 'groupDocs',
     'tracker': 'trackers',
+    'article': 'articles',
 }
 DOC_KINDS = tuple(DOC_KIND_MAP.keys())
 LISTED_KINDS = DOC_KINDS
@@ -158,6 +159,7 @@ def _empty_state():
         'settings': dict(SEED_SETTINGS),
         'companies': [],
         'employees': [],
+        'articles': [],
         'letters': [],
         'credits': [],
         'groupDocs': [],
@@ -171,6 +173,8 @@ def _sort_state(out):
     out['letters'].sort(key=lambda l: l.get('createdAt', 0), reverse=True)
     out['companies'].sort(key=lambda c: 0 if c.get('id') == 'ais' else 1)
     out['employees'].sort(key=lambda e: e.get('name', ''))
+    out.setdefault('articles', [])
+    out['articles'].sort(key=lambda a: (a.get('name', ''), a.get('flavor', '')))
     out.setdefault('credits', [])
     out['credits'].sort(key=lambda c: c.get('updatedAt') or c.get('createdAt') or 0, reverse=True)
     out.setdefault('groupDocs', [])
