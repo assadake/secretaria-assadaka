@@ -1094,3 +1094,7 @@ table.ord-ar-table tfoot td{background:#dcefd2;border:1px solid #9db98f;font-wei
   body.printing .sheet:has(.ord-ar-table) .l-subject{margin-bottom:4mm}
   body.printing .sheet:has(.ord-ar-table) .l-sign{margin-top:6mm}
 }
+
+/* v1.9.6 — ذيل الجدول: الخلية الفارغة المدمجة غير مرئية، لا تُرسم إلا خلية المجموع */
+table.ord-ar-table tfoot td.ord-ar-foot-empty{background:transparent;border:none}
+.ord-ar-editor-table tfoot td.ord-ar-editor-foot-empty{background:transparent;border:none}
