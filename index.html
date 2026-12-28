@@ -2008,7 +2008,7 @@ function ensureArticlesOn(db){
         flavor: s.flavor, brand:'شيبس الأبطال', category:'شيبس',
         unit:'كرتون', pack:'كرتون شيبس حجم كبير', unitsPerPack:'',
         dimLength:'', dimWidth:'', dimHeight:'', dimUnit:'cm',
-        weight:'', weightUnit:'kg', imageImg:'', imagePdfData:'', imagePdfName:'', imagePdfSize:0, imagePdfPages:1,
+        weight:'', weightUnit:'kg', imageImg:'', imagePdfName:'', imagePdfSize:0, imagePdfPages:1,
         defaultSupplier:'', unitPrice:'', priceCurrency:'LYD', notes:'',
         createdAt: now, updatedAt: now,
       }));
@@ -2016,6 +2016,8 @@ function ensureArticlesOn(db){
     }
     db.settings.articlesSeededV1 = true;
   }
+  /* v1.9.2: ملف PDF الأصلي لا يُحفظ في القاعدة — تُبقى الصورة المحوّلة المضغوطة فقط */
+  db.articles.forEach(x => { if (x && typeof x === 'object') delete x.imagePdfData; });
   return seededNow;
 }
 async function syncInitialArticlesSeedIfNeeded(){
@@ -2290,7 +2292,9 @@ function readOrderArColumnsFromDOM(root){
 }
 const ARTICLE_IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,.pdf,application/pdf';
 const ARTICLE_PDF_MAX_BYTES = 10 * 1024 * 1024;
-const ARTICLE_PDF_STORE_MAX_BYTES = 5 * 1024 * 1024;
+/* الصورة المحفوظة في القاعدة: JPEG مضغوط بهدف حدّ أقصى ~200 ك.ب (ملف PDF الأصلي لا يُخزَّن) */
+const ARTICLE_IMAGE_MAX_BYTES = 200 * 1024;
+const ARTICLE_IMAGE_MAX_DIM = 900;
 function isPdfImageFile(file){
   return !!file && (file.type === 'application/pdf' || /\.pdf$/i.test(String(file.name || '')));
 }
@@ -2303,7 +2307,7 @@ async function renderPdfFirstPageToImageDataURL(file){
   try {
     const page = await pdf.getPage(1);
     const baseViewport = page.getViewport({scale: 1});
-    const scale = Math.min(3, 1400 / Math.max(1, baseViewport.width));
+    const scale = Math.min(3, ARTICLE_IMAGE_MAX_DIM / Math.max(1, baseViewport.width));
     const viewport = page.getViewport({scale});
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.ceil(viewport.width));
@@ -2318,7 +2322,27 @@ async function renderPdfFirstPageToImageDataURL(file){
     if (typeof pdf.destroy === 'function') { try { pdf.destroy(); } catch(e) {} }
   }
 }
-/* نتيجة موحّدة: {image, pdf:{data,fileName,size}|null, numPages, pdfTooBigToStore} */
+function imageDataUrlBytes(dataUrl){ const t = String(dataUrl || ''); const i = t.indexOf(','); return Math.round(((i >= 0 ? t.length - i - 1 : t.length) * 3) / 4); }
+/* ضغط تدريجي: خفض الجودة ثم الأبعاد حتى الهدف (200 ك.ب تقريباً) — في المتصفح فقط، وإلا تُعاد الصورة كما هي */
+async function fitImageDataURL(dataUrl){
+  try {
+    if (typeof document === 'undefined' || !dataUrl || imageDataUrlBytes(dataUrl) <= ARTICLE_IMAGE_MAX_BYTES) return dataUrl;
+    const img = new Image();
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = dataUrl; });
+    const ratio = Math.min(1, ARTICLE_IMAGE_MAX_DIM / Math.max(1, img.naturalWidth || 1, img.naturalHeight || 1));
+    let w = Math.max(1, Math.round((img.naturalWidth || 1) * ratio));
+    let h = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
+    const canvas = document.createElement('canvas');
+    const draw = () => { canvas.width = w; canvas.height = h; const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('canvas'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h); };
+    draw();
+    let q = 0.85;
+    let out = canvas.toDataURL('image/jpeg', q);
+    while (imageDataUrlBytes(out) > ARTICLE_IMAGE_MAX_BYTES && q > 0.45) { q -= 0.1; out = canvas.toDataURL('image/jpeg', q); }
+    while (imageDataUrlBytes(out) > ARTICLE_IMAGE_MAX_BYTES && Math.max(w, h) > 240) { w = Math.max(1, Math.round(w * 0.8)); h = Math.max(1, Math.round(h * 0.8)); draw(); out = canvas.toDataURL('image/jpeg', 0.8); }
+    return imageDataUrlBytes(out) < imageDataUrlBytes(dataUrl) ? out : dataUrl;
+  } catch(e) { return dataUrl; }
+}
+/* نتيجة موحّدة: {image, numPages, pdfName, pdfSize} — الأصل PDF لا يُعاد أبداً */
 async function compressArticleImage(file){
   if (!file) throw new Error('لم يتم اختيار ملف');
   if (isPdfImageFile(file)) {
@@ -2329,20 +2353,20 @@ async function compressArticleImage(file){
       console.error('PDF render failed', e);
       throw new Error('تعذّر تحويل ملف PDF إلى صورة في هذا المتصفح — افتح التطبيق عبر الخادم، أو حوّل الصفحة الأولى إلى JPG/PNG وأعد تحميلها');
     }
-    const storeOriginal = file.size <= ARTICLE_PDF_STORE_MAX_BYTES;
+    /* يُحوَّل ويُضغط فقط — ملف PDF الأصلي لا يُحفظ في القاعدة (يبقى على جهاز المستخدم) */
     return {
-      image: rendered.dataUrl,
-      pdf: storeOriginal ? {data: await fileToDataURL(file), fileName: file.name || 'image.pdf', size: file.size || 0} : null,
+      image: await fitImageDataURL(rendered.dataUrl),
       numPages: rendered.numPages || 1,
-      pdfTooBigToStore: !storeOriginal,
+      pdfName: file.name || 'image.pdf',
+      pdfSize: file.size || 0,
     };
   }
   if (file.size > 10 * 1024 * 1024) throw new Error('صورة كبيرة جداً (الحد 10 ميغابايت)');
   if (typeof readImageFile === 'function') {
-    try { return {image: await readImageFile(file, {maxW: 800}), pdf: null, numPages: 1, pdfTooBigToStore: false}; }
+    try { return {image: await fitImageDataURL(await readImageFile(file, {maxW: 800})), numPages: 1, pdfName: '', pdfSize: 0}; }
     catch(e) { /* fallback ci-dessous */ }
   }
-  return {image: await fileToDataURL(file), pdf: null, numPages: 1, pdfTooBigToStore: false};
+  return {image: await fitImageDataURL(await fileToDataURL(file)), numPages: 1, pdfName: '', pdfSize: 0};
 }
 function bindSupplierOrderArComposer(){
   const form = typeof $ === 'function' ? $('#letterForm') : null;
@@ -2413,10 +2437,7 @@ function bindSupplierOrderArComposer(){
         <label class="btn btn-sm ord-ar-img-btn" title="استبدال الصورة">🖼<input type="file" class="ord-ar-image-input" accept="${ARTICLE_IMAGE_ACCEPT}" style="display:none"></label>
         <input type="hidden" data-po-field="imageImg" value="${esc(dataUrl)}">`;
       if (typeof updatePreview === 'function') updatePreview();
-      if (typeof toast === 'function') {
-        if (result.pdf) toast(`تم تحويل الصفحة الأولى من ملف PDF (${result.numPages} صفحة) إلى صورة`);
-        else if (result.pdfTooBigToStore) toast('حُوِّل ملف PDF إلى صورة، لكنه أكبر من 5 ميغابايت فلم يُحفظ الأصل', 'err');
-      }
+      if (typeof toast === 'function' && result.pdfName) toast(`تم تحويل الصفحة الأولى من ملف PDF (${result.numPages} صفحة) إلى صورة مضغوطة`);
     } catch(e) { if (typeof toast === 'function') toast(e.message || 'تعذّر قراءة الصورة', 'err'); }
   });
 
@@ -2570,8 +2591,7 @@ function articlesTableHTML(list){
   return `<div class="table-wrap"><table class="tbl articles-table">
     <thead><tr><th>الصورة</th><th>الصنف</th><th>كود الصنف</th><th>الباركود</th><th>التصنيف / الوحدة</th><th>الأبعاد والوزن</th><th>المورد الافتراضي / السعر</th><th>الحالة</th><th style="text-align:left">إجراءات</th></tr></thead>
     <tbody>${list.map(a => `<tr>
-      <td>${a.imageImg ? `<img class="article-thumb" src="${esc(a.imageImg)}" alt="${esc(a.name || '')}">` : '<span class="article-thumb-empty">📦</span>'}
-        ${a.imagePdfData ? `<div class="mt8"><button class="btn btn-sm" data-article-pdf="${esc(a.id)}" title="تنزيل ملف PDF الأصلي (${esc(a.imagePdfName || 'pdf')})">📄 PDF</button></div>` : ''}</td>
+      <td>${a.imageImg ? `<img class="article-thumb" src="${esc(a.imageImg)}" alt="${esc(a.name || '')}">` : '<span class="article-thumb-empty">📦</span>'}</td>
       <td><b>${esc(a.name || '—')}</b>
         ${a.flavor ? `<div class="small"><span class="badge gold">${esc(a.flavor)}</span></div>` : ''}
         ${a.brand ? `<div class="small muted">${esc(a.brand)}</div>` : ''}
@@ -2643,14 +2663,6 @@ function startOrderFromArticle(article){
 function bindArticleRows(){
   $$('[data-article-edit]').forEach(b => b.onclick = () => articleModal(articleById(b.dataset.articleEdit)));
   $$('[data-article-order]').forEach(b => b.onclick = () => startOrderFromArticle(articleById(b.dataset.articleOrder)));
-  $$('[data-article-pdf]').forEach(b => b.onclick = () => {
-    const a = articleById(b.dataset.articlePdf);
-    if (!a || !a.imagePdfData) { toast('ملف PDF الأصلي غير متاح لهذا الصنف', 'err'); return; }
-    const link = document.createElement('a');
-    link.href = a.imagePdfData;
-    link.download = a.imagePdfName || 'article.pdf';
-    document.body.appendChild(link); link.click(); link.remove();
-  });
   $$('[data-article-del]').forEach(b => b.onclick = async () => {
     const a = articleById(b.dataset.articleDel);
     if (!a) return;
@@ -2700,7 +2712,7 @@ function articleModal(existing){
     unitPrice:'', priceCurrency:'LYD', notes:'',
   };
   let pendingImage = a.imageImg || '';
-  let pendingPdf = a.imagePdfData ? {data: a.imagePdfData, fileName: a.imagePdfName || 'image.pdf', size: Number(a.imagePdfSize) || 0, numPages: Number(a.imagePdfPages) || 1} : null;
+  let pendingPdf = a.imagePdfName ? {fileName: a.imagePdfName, size: Number(a.imagePdfSize) || 0, numPages: Number(a.imagePdfPages) || 1} : null;
   const categories = [...new Set((DB.articles || []).map(x => x.category).filter(Boolean))];
   const suppliers = (typeof supplierNames === 'function') ? supplierNames() : [];
   const companies = (typeof DB !== 'undefined' && DB.companies) ? DB.companies : [];
@@ -2812,7 +2824,7 @@ function articleModal(existing){
     const el = $('#artPdfInfo', bg);
     if (!el) return;
     el.innerHTML = pendingPdf
-      ? `📄 ملف PDF الأصلي: <b>${esc(pendingPdf.fileName)}</b>${pendingPdf.size ? ` (${Math.round(pendingPdf.size / 1024)} ك.ب)` : ''} — الصورة المعروضة من الصفحة الأولى${pendingPdf.numPages > 1 ? ` (الملف من ${pendingPdf.numPages} صفحات)` : ''}، ويمكن تنزيل الأصل من قائمة الأصناف.`
+      ? `📄 من ملف PDF: <b>${esc(pendingPdf.fileName)}</b>${pendingPdf.size ? ` (${Math.round(pendingPdf.size / 1024)} ك.ب)` : ''} — الصورة المعروضة من الصفحة الأولى${pendingPdf.numPages > 1 ? ` (الملف من ${pendingPdf.numPages} صفحات)` : ''}. تُحفظ الصورة المحوّلة مضغوطةً فقط؛ ملف PDF الأصلي لا يُخزَّن في القاعدة.`
       : '';
   };
   paintPdfInfo();
@@ -2823,10 +2835,9 @@ function articleModal(existing){
     try {
       const result = await compressArticleImage(file);
       pendingImage = result.image;
-      pendingPdf = result.pdf;
+      pendingPdf = result.pdfName ? {fileName: result.pdfName, size: result.pdfSize || 0, numPages: result.numPages || 1} : null;
       paintImage(); paintPdfInfo();
-      if (result.pdf) toast(`تم تحويل الصفحة الأولى من ملف PDF (${result.numPages} صفحة) إلى صورة`);
-      else if (result.pdfTooBigToStore) toast('حُوِّل ملف PDF إلى صورة، لكنه أكبر من 5 ميغابايت فلم يُحفظ الأصل', 'err');
+      if (result.pdfName) toast(`تم تحويل الصفحة الأولى من ملف PDF (${result.numPages} صفحة) إلى صورة مضغوطة`);
     } catch(e) { toast(e.message || 'تعذّر قراءة الصورة', 'err'); }
   };
   const removeImage = $('#artImageRemove', bg);
@@ -2842,7 +2853,7 @@ function articleModal(existing){
       data[k] = String(data[k] ?? '').trim();
     });
     data.barcode = barcodeClean(data.barcode);
-    data.imagePdfData = pendingPdf ? pendingPdf.data : '';
+    delete data.imagePdfData;
     data.imagePdfName = pendingPdf ? pendingPdf.fileName : '';
     data.imagePdfSize = pendingPdf ? pendingPdf.size : 0;
     data.imagePdfPages = pendingPdf ? pendingPdf.numPages : 1;
@@ -6121,7 +6132,7 @@ function beginLetterDocumentImport(file){openDocumentReader(file,text=>reviewLet
    نظام المراسلات وأرشفة الخطابات — السكرتارية
    ============================================================ */
 const STORE_KEY = 'sirr_secretariat_v2';
-const APP_VER = '1.9.1';
+const APP_VER = '1.9.2';
 
 /* ============================================================
    وضع التشغيل: خادم مشترك (API) أو ملف محلي (localStorage)
