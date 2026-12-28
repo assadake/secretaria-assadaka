@@ -1098,3 +1098,48 @@ table.ord-ar-table tfoot td{background:#dcefd2;border:1px solid #9db98f;font-wei
 /* v1.9.6 — ذيل الجدول: الخلية الفارغة المدمجة غير مرئية، لا تُرسم إلا خلية المجموع */
 table.ord-ar-table tfoot td.ord-ar-foot-empty{background:transparent;border:none}
 .ord-ar-editor-table tfoot td.ord-ar-editor-foot-empty{background:transparent;border:none}
+
+/* ============================================================
+   v1.9.7 — الوضع الداكن للواجهة (ورقة المستند A4 تبقى بيضاء دائماً)
+   ============================================================ */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0c1220; --card:#151f30; --ink:#e7eef8; --muted:#95a7c0;
+  --line:#263650; --soft:#1b2940;
+  --shadow:0 2px 10px rgba(0,0,0,.45), 0 12px 28px rgba(0,0,0,.35);
+}
+html[data-theme="dark"] a{color:#7fb0ff}
+html[data-theme="dark"] .topbar{background:var(--card)}
+html[data-theme="dark"] .stat{background:var(--card)}
+html[data-theme="dark"] .stat .ico{background:#22314e}
+html[data-theme="dark"] .stat.red .ico{background:#402226}
+html[data-theme="dark"] .stat.gold .ico{background:#40361a}
+html[data-theme="dark"] .stat.green .ico{background:#173a28}
+html[data-theme="dark"] .btn{background:var(--card)}
+html[data-theme="dark"] .btn:hover{background:var(--soft)}
+html[data-theme="dark"] .btn-primary{background:var(--navy2);border-color:var(--navy2)}
+html[data-theme="dark"] .btn-primary:hover{background:#2a56a8;border-color:#2a56a8}
+html[data-theme="dark"] .btn-red{background:var(--red);border-color:var(--red)}
+html[data-theme="dark"] .btn-red:hover{background:#b71822;border-color:#b71822}
+html[data-theme="dark"] .btn-gold{background:var(--gold);border-color:var(--gold)}
+html[data-theme="dark"] .btn-gold:hover{background:#dfa700;border-color:#dfa700}
+html[data-theme="dark"] .btn-green{background:var(--green);border-color:var(--green)}
+html[data-theme="dark"] .btn-green:hover{background:#088a42;border-color:#088a42}
+html[data-theme="dark"] .field label{color:#aebfd8}
+html[data-theme="dark"] .field input,html[data-theme="dark"] .field select,html[data-theme="dark"] .field textarea{background:var(--card);border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .tpl{background:var(--card)}
+html[data-theme="dark"] .tpl:hover{border-color:#3d5a8a}
+html[data-theme="dark"] .tpl.active{background:#1d2f4e;border-color:#4a74b8}
+html[data-theme="dark"] .panel{background:var(--card)}
+html[data-theme="dark"] .preview-wrap .btn{background:var(--card);color:var(--ink)}
+html[data-theme="dark"] table.tbl th{background:var(--soft);color:var(--ink)}
+html[data-theme="dark"] table.tbl td{border-bottom-color:var(--line)}
+html[data-theme="dark"] .toolbar .search input,html[data-theme="dark"] .toolbar select,html[data-theme="dark"] .toolbar input[type="date"]{background:var(--card);border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .modal{background:var(--card);color:var(--ink)}
+html[data-theme="dark"] .modal-h{background:var(--card)}
+html[data-theme="dark"] .modal-f{background:var(--soft)}
+html[data-theme="dark"] .co-switch select{color:var(--ink)}
+html[data-theme="dark"] .ord-ar-editor-table input,html[data-theme="dark"] .ord-ar-editor-table select{background:var(--card);border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .ord-col-customizer{background:var(--soft);border-color:var(--line)}
+html[data-theme="dark"] .ord-col-row{background:var(--card);border-color:var(--line)}
+html[data-theme="dark"] .ord-col-row input[type="text"]{background:var(--card);color:var(--ink)}

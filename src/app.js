@@ -2,7 +2,7 @@
    نظام المراسلات وأرشفة الخطابات — السكرتارية
    ============================================================ */
 const STORE_KEY = 'sirr_secretariat_v2';
-const APP_VER = '1.9.6';
+const APP_VER = '1.9.7';
 
 /* ============================================================
    وضع التشغيل: خادم مشترك (API) أو ملف محلي (localStorage)
@@ -256,6 +256,27 @@ async function persistDelete(kind, id){
     if(res && res.__status === 401){ onAuthLost(); return; }
     if(res && res.rev){ recordServerWrite(res.rev); }
   }catch(e){ toast('تعذّر الحذف على الخادم','err'); }
+}
+const THEME_STORAGE_KEY = 'aisThemeMode';
+function isDarkTheme(){ return document.documentElement.getAttribute('data-theme') === 'dark'; }
+function applyThemeMode(mode, save){
+  const dark = mode === 'dark';
+  if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+  else document.documentElement.removeAttribute('data-theme');
+  try { localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light'); } catch(e) {}
+  const btn = document.getElementById('themeToggle');
+  if (btn) { btn.textContent = dark ? '☀️' : '🌙'; btn.title = dark ? 'الوضع الفاتح' : 'الوضع الداكن'; }
+  if (save && typeof persistSettings === 'function' && DB && DB.settings && DB.settings.themeMode !== (dark ? 'dark' : 'light')) {
+    const r = persistSettings({themeMode: dark ? 'dark' : 'light'});
+    if (r && typeof r.catch === 'function') r.catch(() => {});
+  }
+}
+function initThemeMode(){
+  let mode = null;
+  if (DB && DB.settings && DB.settings.themeMode) mode = DB.settings.themeMode;
+  if (!mode) { try { mode = localStorage.getItem(THEME_STORAGE_KEY); } catch(e) {} }
+  if (!mode) mode = isDarkTheme() ? 'dark' : 'light';
+  applyThemeMode(mode === 'dark' ? 'dark' : 'light', false);
 }
 async function persistSettings(patch){
   Object.assign(DB.settings, patch);
@@ -3175,6 +3196,11 @@ async function boot(){
   // شعار الترويسة في القائمة الجانبية
   const em = $('#brandLogo'); if(em && ASSETS.emblem) em.src = ASSETS.emblem;
 
+  // وضع الواجهة (داكن/فاتح): يُهيَّأ قبل أي عرض ثم يُربط زر التبديل
+  initThemeMode();
+  const themeToggle = document.getElementById('themeToggle');
+  if (themeToggle) themeToggle.onclick = () => applyThemeMode(isDarkTheme() ? 'light' : 'dark', true);
+
   // 1) كشف وجود خادم (أرشيف مشترك)
   try{
     const h = await apiFetch('GET','api/health');
@@ -3190,6 +3216,7 @@ async function boot(){
         return;
       }
       await reloadState();
+      initThemeMode();
       startSyncPolling();
     }
   }catch(e){ API_ON = false; }
