@@ -111,6 +111,9 @@ assert.equal(run("isPdfImageFile({name:'pack.pdf', type:'application/pdf'})"), t
 assert.equal(run("isPdfImageFile({name:'photo.jpg', type:'image/jpeg'})"), false);
 assert.match(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()], columns:orderArPresetColumns('sample')})"), /application\/pdf/, 'حقل صورة الطلبية يقبل PDF');
 assert.equal(run("ARTICLE_IMAGE_MAX_BYTES"), 200 * 1024, 'هدف ضغط الصورة 200 ك.ب');
+assert.equal(run("typeof openSupplierOrderArSimple"), 'function', 'نافذة الإدخال المبسّط معرفة');
+assert.match(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()]})"), /data-ord-ar-simple-open/, 'زر النافذة المبسّطة حاضر في شريط الجدول');
+assert.equal(/ord-col-customizer" open/.test(run("supplierOrderArItemsHTML({items:[emptyOrderArItem()]})")), false, 'مخصّص الأعمدة مطويّ افتراضياً (واجهة أخفّ)');
 assert.equal(run("ARTICLE_IMAGE_MAX_DIM"), 900, 'أكبر بُعد للصورة المحفوظة 900px');
 run("DB.articles[0].imagePdfData = 'data:application/pdf;base64,QUJD'");
 run("ensureArticlesOn(DB)");
