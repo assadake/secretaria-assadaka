@@ -2,7 +2,7 @@
    نظام المراسلات وأرشفة الخطابات — السكرتارية
    ============================================================ */
 const STORE_KEY = 'sirr_secretariat_v2';
-const APP_VER = '1.8.3';
+const APP_VER = '1.9.0';
 
 /* ============================================================
    وضع التشغيل: خادم مشترك (API) أو ملف محلي (localStorage)
@@ -66,9 +66,10 @@ const DEFAULT_COMPANIES = [
 
 const DEFAULT_DB = {
   version:3,
-  settings:{ city:'طرابلس', dateStyle:'long', showStamp:true, showWatermark:true, activeCompany:'ais', customTemplates:[], templateTextReplacements:[], templateContentOverrides:[] },
+  settings:{ city:'طرابلس', dateStyle:'long', showStamp:true, showWatermark:true, activeCompany:'ais', customTemplates:[], templateTextReplacements:[], templateContentOverrides:[], supplierOrderColumns:null, articlesSeededV1:false },
   companies: DEFAULT_COMPANIES,
   employees:[],
+  articles:[],
   letters:[],
   credits:[],
   groupDocs:[],
@@ -87,6 +88,9 @@ function loadDB(){
       ensureStationeriesOn(init);
       if(typeof crEnsure === 'function') crEnsure(init);
       ensureGroupDefaultsOn(init);
+      if(typeof ensureArticlesOn === 'function' && ensureArticlesOn(init)){
+        try{ localStorage.setItem(STORE_KEY, JSON.stringify(init)); }catch(e){}
+      }
       return init;
     }
     const db = JSON.parse(raw);
@@ -109,11 +113,14 @@ function loadDB(){
       db.version = 3;
     }
     db.companies.forEach(c=>{ if(c.layout===undefined) c.layout = c.id==='ais' ? 'ais':'aisbm'; });
-    db.employees = db.employees||[]; db.letters = db.letters||[];
+    db.employees = db.employees||[]; db.articles = db.articles||[]; db.letters = db.letters||[];
     db.credits = db.credits||[]; db.groupDocs = db.groupDocs||[]; db.trackers = db.trackers||[]; db.counter = db.counter||{};
     ensureStationeriesOn(db);
     if(typeof crEnsure === 'function') crEnsure(db);
     ensureGroupDefaultsOn(db);
+    if(typeof ensureArticlesOn === 'function' && ensureArticlesOn(db)){
+      try{ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }catch(e){}
+    }
     return db;
   }catch(e){
     console.warn('التخزين غير متاح (وضع المعاينة)', e);
@@ -122,6 +129,7 @@ function loadDB(){
     ensureStationeriesOn(fb);
     if(typeof crEnsure === 'function') crEnsure(fb);
     ensureGroupDefaultsOn(fb);
+    if(typeof ensureArticlesOn === 'function') ensureArticlesOn(fb);
     return fb;
   }
 }
@@ -571,6 +579,7 @@ const ROUTES = {
   trackers:{title:'جداول المتابعة اليومية', sub:'متابعة السيارات، التراخيص، الإقامات، الشحنات والمراجعات اليومية بترويسات الشركات'},
   supplierTracking:{title:'متابعة الموردين', sub:'جدول مستقل لمتابعة ملفات الشراء والتوريد وحالات التسليم'},
   supplierDocs:{title:'وثائق الموردين', sub:'أرشيف مستندات الموردين، منظّم حسب المورد وملف العملية'},
+  articles:{title:'قاعدة الأصناف', sub:'أصناف ومقالات الشركة: الباركود، الصورة، الأبعاد والوزن، التغليف والسعر الافتراضي — لتعبئة الطلبيات تلقائياً'},
   group:{title:'وثائق الشركات', sub:'أرشيف وثائق كل شركة على حدة: السجلات، العقود، التعميمات واللوائح — تُطبع بحسب شعار الشركة وترويستها'},
 
   employees:{title:'الموظفون', sub:'قائمة الموظفين لتعبئة الخطابات تلقائياً'},
@@ -594,6 +603,11 @@ function freshComposer(tplId){
   const id=tplId || composerState.tplId || 'att_work';
   const values={date:todayISO(),_recipientHonorific:'— المحترمين'};
   if(id==='free')Object.assign(values,freeLetterValues({},activeCompany()));
+  if(id==='supplier_order_ar'){
+    values.currency='LYD';
+    values.items=[emptyOrderArItem()];
+    values.columns=resolveOrderArColumns(values);
+  }
   composerState = { tplId:id, values, editingId:null, ref:null };
 }
 function go(route, params){
@@ -655,6 +669,7 @@ function render(route){
   else if(name==='supplierTracking') box.innerHTML = viewSupplierTrackingPage();
   else if(name==='supplierDocs') box.innerHTML = viewSupplierDocumentsPage();
   else if(name==='group') box.innerHTML = viewGroupDocs();
+  else if(name==='articles') box.innerHTML = typeof viewArticles==='function' ? viewArticles() : '';
   else if(name==='employees') box.innerHTML = viewEmployees();
   else if(name==='companies') box.innerHTML = viewCompanies();
   else if(name==='settings') box.innerHTML = viewSettings();
@@ -734,7 +749,7 @@ function viewDash(){
         <div class="card-h"><h3>خطاب جديد</h3></div>
         <div class="small muted mb10">اختر النموذج المناسب وابدأ مباشرة:</div>
         <div style="display:flex;flex-direction:column;gap:7px">
-          ${['att_work','att_salary','mission','leave','letter'].map(id=>{
+          ${['att_work','att_salary','mission','leave','letter','supplier_order_ar'].map(id=>{
             const t = TPL_BY_ID[id]; if(!t) return '';
             return `<button class="btn" style="justify-content:flex-start" data-new="${t.id}"><span>${t.icon}</span> ${t.name}</button>`;
           }).join('')}
@@ -840,6 +855,7 @@ function viewComposer(){
       <form id="letterForm" class="grid2" onsubmit="return false">
         ${tpl.fields.map(f=>fieldHTML(f, v[f.k] ?? '')).join('')}
         ${tpl.id==='supplier_order'?supplierOrderItemsHTML(v.items):''}
+        ${tpl.id==='supplier_order_ar'&&typeof supplierOrderArItemsHTML==='function'?supplierOrderArItemsHTML(v):''}
         ${tpl.to&&!tpl.noTo?`<div class="field span2"><label>عبارة الاحترام بعد اسم الجهة المستلمة (اتركها فارغة لحذفها)</label><input name="_recipientHonorific" value="${esc(v._recipientHonorific??'— المحترمين')}" placeholder="مثال: — المحترمين"></div>`:''}
         <div class="field span2"><label>المورد المرتبط بالخطاب (اختياري — لتصنيفه في أرشيف الموردين)</label><input name="_archiveSupplier" list="supplierNameOptions" value="${esc(v._archiveSupplier||v.supplierName||'')}" placeholder="اختر أو اكتب اسم المورد"><datalist id="supplierNameOptions">${supplierNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
         ${activeCompany().signatureImg||activeCompany().stampImg?`<div class="field span2 letter-auth-controls"><label>التوقيع والختم في هذا الخطاب</label><div class="flex">${activeCompany().signatureImg?`<label class="letter-auth-option"><input type="checkbox" name="_includeSignature" ${v._includeSignature!==false?'checked':''}> إدراج التوقيع</label>`:''}${activeCompany().stampImg&&DB.settings.showStamp!==false?`<label class="letter-auth-option"><input type="checkbox" name="_includeStamp" ${v._includeStamp!==false?'checked':''}> إدراج صورة الختم</label>`:''}</div><small class="muted">تُدار الصور من صفحة الشركات، وتُحفظ هذه الخيارات مع الخطاب.</small></div>`:''}
@@ -851,7 +867,7 @@ function viewComposer(){
         <button class="btn btn-primary" data-act="archive">💾 أرشفة الخطاب</button>
         <button class="btn btn-gold" data-act="pdf">🖨️ طباعة / PDF</button>
         <button class="btn btn-sm" data-act="word">📝 تصدير Word</button>
-        ${tpl.id==='supplier_order'?'<button class="btn btn-gold" data-act="archive-download">💾 حفظ وأرشفة + تحميل PDF</button><button class="btn btn-sm" data-act="blank-model">⬇ تحميل نموذج فارغ PDF</button>':''}
+        ${(tpl.id==='supplier_order'||tpl.id==='supplier_order_ar')?'<button class="btn btn-gold" data-act="archive-download">💾 حفظ وأرشفة + تحميل PDF</button><button class="btn btn-sm" data-act="blank-model">⬇ تحميل نموذج فارغ PDF</button>':''}
       </div>
       <div class="actions" style="border-top:none;margin-top:8px;padding-top:0">
         <button class="btn btn-sm" data-act="draft">حفظ كمسودة</button>
@@ -1692,6 +1708,7 @@ function bindView(name){
   }
   if(name==='trackers') bindTrackers();
   if(name==='group') bindGroupDocs();
+  if(name==='articles'&&typeof bindArticles==='function') bindArticles();
   if(name==='employees') bindEmployees();
   if(name==='companies') bindCompanies();
   if(name==='settings') bindSettings();
@@ -1709,6 +1726,11 @@ function currentValues(){
     });
     $$('[data-rich-editor]',form).forEach(editor=>{v[editor.dataset.richEditor]=sanitizeRichTextHTML(editor.innerHTML);});
     if(tpl?.id==='supplier_order') v.items=$$('.po-item-row',form).map(row=>Object.fromEntries($$('[data-po-field]',row).map(el=>[el.dataset.poField,el.value])));
+    if(tpl?.id==='supplier_order_ar'){
+      v.items=$$('.po-item-row',form).map(row=>normalizeOrderArItem(Object.fromEntries($$('[data-po-field]',row).map(el=>[el.dataset.poField,el.value]))));
+      const ordCols=typeof readOrderArColumnsFromDOM==='function'?readOrderArColumnsFromDOM(form):null;
+      if(ordCols) v.columns=normalizeOrderArColumns(ordCols);
+    }
   }
   return v;
 }
@@ -1836,11 +1858,16 @@ function bindComposer(){
     composerState.values=currentValues();
     templateContentEditorModal(composerState.tplId);
   };
+  if(TPL_BY_ID[composerState.tplId]?.id==='supplier_order_ar'&&typeof bindSupplierOrderArComposer==='function') bindSupplierOrderArComposer();
   $$('[data-po-add]').forEach(btn=>btn.onclick=()=>{
-    const v=currentValues(); v.items=[...(v.items||[]),{code:'',description:'',quantity:'',unitPrice:''}]; composerState.values=v; render('new');
+    const v=currentValues();
+    const blank=TPL_BY_ID[composerState.tplId]?.id==='supplier_order_ar'?emptyOrderArItem():{code:'',description:'',quantity:'',unitPrice:''};
+    v.items=[...(v.items||[]),blank]; composerState.values=v; render('new');
   });
   $$('[data-po-remove]').forEach(btn=>btn.onclick=()=>{
-    const v=currentValues(); if((v.items||[]).length<=1){v.items=[{code:'',description:'',quantity:'',unitPrice:''}];}
+    const v=currentValues();
+    const blank=TPL_BY_ID[composerState.tplId]?.id==='supplier_order_ar'?emptyOrderArItem():{code:'',description:'',quantity:'',unitPrice:''};
+    if((v.items||[]).length<=1){v.items=[blank];}
     else v.items.splice(Number(btn.dataset.poRemove),1);
     composerState.values=v; render('new');
   });
@@ -1867,6 +1894,13 @@ function bindComposer(){
   });
 }
 function printBlankSupplierOrder(){
+  if(composerState.tplId==='supplier_order_ar'){
+    const tpl=TPL_BY_ID.supplier_order_ar;
+    const v=currentValues();
+    const values={date:todayISO(),currency:'LYD',columns:resolveOrderArColumns(v),items:Array.from({length:8},()=>emptyOrderArItem())};
+    printHTML(renderSheetHTML(tpl,values,{ref:peekRef(tpl.code)}));
+    return;
+  }
   const tpl=TPL_BY_ID.supplier_order;
   const values={date:todayISO(),docType:'preorder',supplierName:'',currency:'USD',items:Array.from({length:5},()=>({code:'',description:'',quantity:'',unitPrice:''}))};
   printHTML(renderSheetHTML(tpl,values,{ref:peekRef(tpl.code)}));
@@ -2025,6 +2059,14 @@ async function saveLetter(status, options={}){
     if(!items.length){toast('أضف بنداً واحداً على الأقل لطلب المورد','err');return;}
     if(items.some(x=>!String(x.description||'').trim()||!(Number(toLatinDigits(String(x.quantity||'')))>0))){toast('أدخل وصفاً وكمية أكبر من صفر لكل بند','err');return;}
     v.items=items;
+  }
+  if(tpl.id==='supplier_order_ar'){
+    const items=(v.items||[]).map(normalizeOrderArItem).filter(x=>!orderArItemIsEmpty(x));
+    if(!items.length){toast('أضف صنفاً واحداً على الأقل لطلبية المورد','err');return;}
+    if(items.some(x=>!String(x.name||'').trim())){toast('أدخل اسم المنتج في كل بند من بنود الطلبية','err');return;}
+    if(items.some(x=>!(ordNum(x.quantity)>0))){toast('أدخل كمية أكبر من صفر لكل صنف في الطلبية','err');return;}
+    v.items=items;
+    v.columns=resolveOrderArColumns(v);
   }
   const co = activeCompany();
   const cat = CATS.find(c=>c.id===tpl.cat);
@@ -2844,13 +2886,13 @@ function bindSettings(){
         if(!confirm('سيتم استبدال كامل الأرشيف المشترك بمحتوى الملف. متابعة؟')) return;
         const res = await apiFetch('PUT','api/state',{
           settings: db.settings, companies: db.companies, employees: db.employees,
-          letters: db.letters, credits: db.credits||[], groupDocs: db.groupDocs||[], trackers: db.trackers||[], counter: db.counter
+          letters: db.letters, credits: db.credits||[], groupDocs: db.groupDocs||[], trackers: db.trackers||[], articles: db.articles||[], counter: db.counter
         });
         if(res && res.rev) DB_REV = res.rev;
         await reloadState();
         toast('تم استيراد الأرشيف المشترك'); render('settings'); return;
       }
-      DB = db; DB.settings=Object.assign({},DEFAULT_DB.settings,DB.settings||{}); refreshTemplateRegistry(); crEnsure(DB); ensureGroupDefaultsOn(DB); saveDB(true); toast('تم الاستيراد بنجاح'); render('settings');
+      DB = db; DB.settings=Object.assign({},DEFAULT_DB.settings,DB.settings||{}); DB.articles=DB.articles||[]; refreshTemplateRegistry(); crEnsure(DB); ensureGroupDefaultsOn(DB); if(typeof ensureArticlesOn==='function') ensureArticlesOn(DB); saveDB(true); toast('تم الاستيراد بنجاح'); render('settings');
     }catch(e){ toast('ملف غير صالح','err'); } };
     r.readAsText(f);
   };
@@ -2876,7 +2918,7 @@ function bindSettings(){
       await apiFetch('POST','api/wipe',{});
       await reloadState();
     } else {
-      DB = structuredClone(DEFAULT_DB); refreshTemplateRegistry(); saveDB(true);
+      DB = structuredClone(DEFAULT_DB); refreshTemplateRegistry(); if(typeof ensureArticlesOn==='function') ensureArticlesOn(DB); saveDB(true);
     }
     toast('تم حذف كل البيانات'); go('dash');
   };
@@ -2975,7 +3017,7 @@ async function reloadState(keepRoute, options={}){
   }
   DB = {
     version:3, settings: st.settings || {}, companies: st.companies || [],
-    employees: st.employees || [], letters: st.letters || [], credits: st.credits || [],
+    employees: st.employees || [], articles: st.articles || [], letters: st.letters || [], credits: st.credits || [],
     groupDocs: st.groupDocs || [], trackers: st.trackers || [], counter: st.counter || {},
   };
   refreshTemplateRegistry();
@@ -2984,6 +3026,7 @@ async function reloadState(keepRoute, options={}){
   ensureStationeries();
   crEnsure(DB);
   await syncInitialGroupSeedIfNeeded();
+  if(typeof ensureArticlesOn==='function') await syncInitialArticlesSeedIfNeeded();
   updateSyncBadge();
   if(keepRoute) render(currentRoute);
   return true;

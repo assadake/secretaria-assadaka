@@ -571,6 +571,30 @@ const TEMPLATES = [
       <p>Please confirm receipt and advise us of the expected delivery schedule.</p>`;
   },
 },
+
+/* ---------- نموذج طلبية مورد عربية — الصداقة المثالية لصناعة الأغذية ---------- */
+{
+  id:'supplier_order_ar', cat:'ext', icon:'🧾', code:'TLB', name:'طلبية مورد — الصداقة المثالية للأغذية',
+  desc:'طلبية توريد عربية (طلبية) بجدول أصناف من قاعدة الأصناف: اسم المنتج، النكهة، الصورة، الباركود، الأبعاد… مع أعمدة قابلة للتخصيص (إظهار/إخفاء، ترتيب، تسمية) ومجموع كمية تلقائي.',
+  personKey:'supplierName',
+  fields:[
+    {k:'orderNo', label:'رقم الطلبية الخاص (اختياري — يظهر أسفل عنوان «طلبية»)', ph:'مثال: 202607'},
+    {k:'supplierName', label:'المورد / الشركة المورّدة', req:true, span:2, ph:'مثال: شركة الأرباح للطباعة والصناعة'},
+    {k:'supplierContact', label:'البريد أو جهة الاتصال لدى المورد', span:2},
+    {k:'supplierCountry', label:'بلد المورد'},
+    {k:'requestedDelivery', type:'date', label:'تاريخ التسليم المطلوب'},
+    {k:'deliveryPlace', label:'مكان التسليم'},
+    {k:'paymentTerms', type:'select', label:'شروط الدفع', options:['عند التسليم','تحويل بنكي','اعتماد مستندي','حسب الاتفاق']},
+    {k:'currency', type:'select', label:'العملة', options:['LYD','USD','EUR','TRY']},
+    {k:'notes', type:'textarea', label:'ملاحظات وشروط (كل شرط في سطر)', span:2, rows:3},
+    {k:'date', type:'date', label:'تاريخ الطلبية'},
+  ],
+  subject: (v) => `طلبية توريد${v.supplierName ? ' — ' + v.supplierName : ''}${v.orderNo ? ' (' + v.orderNo + ')' : ''}`,
+  to: (v) => `<div class="l-to">السادة: <b>${esc(v.supplierName || '.............................')}</b> — المحترمين${v.supplierContact ? `<div class="small">${esc(v.supplierContact)}</div>` : ''}${v.supplierCountry ? `<div class="small">البلد: ${esc(v.supplierCountry)}</div>` : ''}</div>`,
+  body: (v, c) => typeof supplierOrderArBody === 'function'
+    ? supplierOrderArBody(v, c)
+    : '<p>جدول أصناف الطلبية غير متاح.</p>',
+},
 ];
 
 const TPL_BY_ID = Object.fromEntries(TEMPLATES.map(t=>[t.id,t]));

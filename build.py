@@ -9,6 +9,7 @@ parts = {
     'style': SRC / 'style.css',
     'assets': SRC / 'assets.js',
     'templates': SRC / 'templates.js',
+    'articles': SRC / 'articles.js',
     'credits': SRC / 'credits.js',
     'group': SRC / 'group.js',
     'documentImport': SRC / 'document-import.js',
@@ -18,7 +19,7 @@ parts = {
 html = (SRC / 'index.html').read_text(encoding='utf-8')
 for key, path in parts.items():
     content = path.read_text(encoding='utf-8')
-    if key in ('assets', 'templates', 'credits', 'group', 'documentImport', 'app'):
+    if key in ('assets', 'templates', 'articles', 'credits', 'group', 'documentImport', 'app'):
         content = content.replace('</script', '<\\/script')
     html = html.replace(f'/*@@INCLUDE:{key}@@*/', content)
 
