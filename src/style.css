@@ -1143,3 +1143,15 @@ html[data-theme="dark"] .ord-ar-editor-table input,html[data-theme="dark"] .ord-
 html[data-theme="dark"] .ord-col-customizer{background:var(--soft);border-color:var(--line)}
 html[data-theme="dark"] .ord-col-row{background:var(--card);border-color:var(--line)}
 html[data-theme="dark"] .ord-col-row input[type="text"]{background:var(--card);color:var(--ink)}
+
+/* v1.9.8 — مكتبة النماذج في الأرشيف (مجلدات حسب المصدر) */
+.model-src-pills{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px}
+.model-folder{margin-bottom:20px}
+.model-folder-h{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.model-folder-h h3{font-size:15px}
+.model-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.model-card{border:1.5px solid var(--line);border-radius:12px;padding:13px;background:var(--card);display:flex;flex-direction:column;gap:9px}
+.model-card-top{display:flex;gap:10px;align-items:flex-start}
+.model-card-ic{font-size:21px;line-height:1.2}
+.model-card-main{flex:1;min-width:0}
+.model-card-desc{flex:1}
