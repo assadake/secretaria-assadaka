@@ -2,7 +2,7 @@
    نظام المراسلات وأرشفة الخطابات — السكرتارية
    ============================================================ */
 const STORE_KEY = 'sirr_secretariat_v2';
-const APP_VER = '1.9.7';
+const APP_VER = '1.9.8';
 
 /* ============================================================
    وضع التشغيل: خادم مشترك (API) أو ملف محلي (localStorage)
@@ -165,11 +165,25 @@ function customInterpolate(text, values, ctx, fields=[]){
     return value===undefined || value===null || value==='' ? '................' : String(value);
   });
 }
+const TPL_SOURCES = [
+  {id:'internal', name:'نماذج الشركة الداخلية', icon:'🏢'},
+  {id:'bank', name:'نماذج المصارف والبنوك', icon:'🏦'},
+  {id:'group', name:'نماذج المجموعة (AIS)', icon:'👥'},
+  {id:'external', name:'نماذج خارجية ومورّدين', icon:'✉️'},
+];
+function tplSourceOf(t){
+  if(!t) return 'internal';
+  if(t.src && TPL_SOURCES.some(x=>x.id===t.src)) return t.src;
+  if(t.cat==='lc') return 'bank';
+  if(t.cat==='group') return 'group';
+  if(t.cat==='ext') return 'external';
+  return 'internal';
+}
 function runtimeCustomTemplate(data){
   const fields = Array.isArray(data.fields) ? data.fields.map(f=>({...f})) : [];
   if(!fields.some(f=>f.k==='date')) fields.push({k:'date', type:'date', label:'تاريخ الخطاب'});
   return {
-    id:data.id, cat:CATS.some(c=>c.id===data.cat)?data.cat:'ext', icon:data.icon||'✉️',
+    id:data.id, cat:CATS.some(c=>c.id===data.cat)?data.cat:'ext', src:data.src||'', icon:data.icon||'✉️',
     code:data.code||'CUS', name:data.name||'نموذج مخصص', desc:data.desc||'نموذج خطاب مخصص',
     fields, personKey:data.personKey||'', isCustom:true, active:data.active!==false,
     subject:(v,ctx)=>customInterpolate(data.subjectText||data.name,v,ctx,fields),
@@ -1093,9 +1107,87 @@ function renderSupplierLegalArchive(supplier,legalEntries){
     </tr>`).join('')}</tbody></table></div>`:'<div class="empty supplier-dossier-empty"><span class="big">⚖️</span>لا توجد وثائق قانونية مؤرشفة لهذا المورد بعد. أضف السجل التجاري أو شهادة غرفة التجارة أو التسجيل الضريبي هنا مرة واحدة للمورد.</div>'}
   </div>`;
 }
-function archiveSectionTabs(){return `<div class="flex mb14 no-print"><button class="btn ${archiveSection==='letters'?'btn-primary':''}" data-archive-section="letters">📨 الخطابات الصادرة</button><button class="btn ${archiveSection==='suppliers'?'btn-primary':''}" data-archive-section="suppliers">📦 ملفات الموردين</button></div>`;}
+function archiveSectionTabs(){return `<div class="flex mb14 no-print" style="flex-wrap:wrap"><button class="btn ${archiveSection==='letters'?'btn-primary':''}" data-archive-section="letters">📨 الخطابات الصادرة</button><button class="btn ${archiveSection==='suppliers'?'btn-primary':''}" data-archive-section="suppliers">📦 ملفات الموردين</button><button class="btn ${archiveSection==='models'?'btn-primary':''}" data-archive-section="models">🧩 النماذج والمصادر</button></div>`;}
+let archiveModelSrc = 'all';
+let archiveModelQ = '';
+function viewArchiveModels(){
+  const all = allTemplates(true);
+  const bySrc = src => all.filter(t => tplSourceOf(t) === src);
+  const counts = { all: all.length };
+  TPL_SOURCES.forEach(x => { counts[x.id] = bySrc(x.id).length; });
+  const shownSources = archiveModelSrc === 'all' ? TPL_SOURCES.map(x => x.id) : [archiveModelSrc];
+  const cardHTML = t => {
+    const cat = CATS.find(c => c.id === t.cat);
+    const inactive = t.isCustom && t.active === false;
+    return `<div class="model-card" data-model-card data-search="${esc(`${t.name} ${t.code || ''} ${t.desc || ''}`.toLowerCase())}">
+      <div class="model-card-top"><span class="model-card-ic">${esc(t.icon || '✉️')}</span>
+        <div class="model-card-main"><b>${esc(t.name)}</b><div class="small muted">${esc(cat ? cat.name : '')} · <span dir="ltr">${esc(t.code || '')}</span>${t.isCustom ? ' · <span class="badge blue">مخصص</span>' : ''}${inactive ? ' <span class="badge red">متوقف</span>' : ''}</div></div></div>
+      ${t.desc ? `<div class="small muted model-card-desc">${esc(t.desc)}</div>` : ''}
+      <div class="flex" style="gap:7px;flex-wrap:wrap;margin-top:auto">
+        <button class="btn btn-sm btn-primary" data-model-use="${esc(t.id)}" ${inactive ? 'disabled' : ''}>✎ استخدام النموذج</button>
+        <button class="btn btn-sm" data-model-preview="${esc(t.id)}">👁 معاينة</button>
+        ${t.isCustom ? `<button class="btn btn-sm" data-model-edit="${esc(t.id)}">✏️ تعديل</button>` : ''}
+      </div>
+    </div>`;
+  };
+  const sections = shownSources.map(srcId => {
+    const list = bySrc(srcId);
+    if (!list.length) return '';
+    const meta = TPL_SOURCES.find(x => x.id === srcId);
+    return `<div class="model-folder">
+      <div class="model-folder-h"><span>${meta.icon}</span><h3>${esc(meta.name)}</h3><span class="badge grey">${list.length}</span></div>
+      <div class="model-grid">${list.map(cardHTML).join('')}</div>
+    </div>`;
+  }).join('');
+  return `
+  ${archiveSectionTabs()}
+  <div class="card">
+    <div class="card-h"><h3>🧩 مكتبة النماذج</h3><div class="spacer"></div><span class="small muted">مجمّعة في مجلدات حسب المصدر — «استخدام النموذج» يفتحه في محرّر خطاب جديد</span></div>
+    <div class="toolbar no-print">
+      <div class="search"><span class="mg">🔍</span><input id="modelQ" placeholder="بحث باسم النموذج أو الرمز..." value="${esc(archiveModelQ)}"></div>
+    </div>
+    <div class="model-src-pills no-print">
+      <button class="btn btn-sm ${archiveModelSrc === 'all' ? 'btn-primary' : ''}" data-model-src="all">📚 الكل (${counts.all})</button>
+      ${TPL_SOURCES.map(x => `<button class="btn btn-sm ${archiveModelSrc === x.id ? 'btn-primary' : ''}" data-model-src="${esc(x.id)}">${x.icon} ${esc(x.name)} (${counts[x.id]})</button>`).join('')}
+    </div>
+    ${sections || `<div class="empty"><span class="big">🧩</span>لا توجد نماذج في هذا المصدر بعد — أضف نموذجاً مخصصاً من الإعدادات وحدّد مصدره</div>`}
+  </div>`;
+}
+function bindArchiveModelsTab(){
+  $$('[data-model-src]').forEach(b => b.onclick = () => { archiveModelSrc = b.dataset.modelSrc; render('archive'); });
+  $$('[data-model-use]').forEach(b => b.onclick = () => { openComposer(b.dataset.modelUse); go('new'); });
+  $$('[data-model-preview]').forEach(b => b.onclick = () => previewTemplate(b.dataset.modelPreview));
+  $$('[data-model-edit]').forEach(b => b.onclick = () => templateEditorModal(b.dataset.modelEdit));
+  const mq = $('#modelQ');
+  if (mq) mq.oninput = () => {
+    archiveModelQ = mq.value;
+    const q = archiveModelQ.trim().toLowerCase();
+    $$('[data-model-card]').forEach(card => { card.style.display = !q || card.dataset.search.includes(q) ? '' : 'none'; });
+  };
+}
+function previewTemplate(tplId){
+  const tpl = TPL_BY_ID[tplId]; if(!tpl) return;
+  const bg = $('#modalBg');
+  const values = { date: typeof todayISO === 'function' ? todayISO() : '' };
+  bg.innerHTML = `<div class="modal" style="max-width:900px">
+    <div class="modal-h"><h3>${esc(tpl.icon || '')} ${esc(tpl.name)}</h3><div class="spacer"></div>
+      <button class="btn btn-sm" data-close>✕</button></div>
+    <div class="modal-b" style="background:#5b6b86;padding:14px">
+      <div style="zoom:.66">${renderSheetHTML(tpl, values, {ref:'معاينة', company:activeCompany()})}</div>
+    </div>
+    <div class="modal-f">
+      <button class="btn btn-gold" data-puse>✎ استخدام هذا النموذج</button>
+      <div class="spacer"></div>
+      <span class="small muted">معاينة فارغة بالقيم الافتراضية فقط</span>
+    </div>
+  </div>`;
+  bg.classList.add('open');
+  const close = bg.querySelector('[data-close]'); if (close) close.onclick = () => bg.classList.remove('open');
+  const use = bg.querySelector('[data-puse]'); if (use) use.onclick = () => { bg.classList.remove('open'); openComposer(tplId); go('new'); };
+}
 function viewArchive(){
   if(archiveSection==='suppliers') return viewSupplierArchive();
+  if(archiveSection==='models') return viewArchiveModels();
   const all = [...DB.letters].sort((a,b)=>b.createdAt-a.createdAt);
   const rows = all.filter(l=>{
     const q = archiveFilter.q.trim();
@@ -1586,6 +1678,7 @@ function templateEditorModal(templateId){
       <form id="tplEditForm" class="grid2">
         <div class="field span2"><label>اسم النموذج *</label><input name="name" required value="${esc(t.name)}" placeholder="مثال: طلب إفادة مصرفية"></div>
         <div class="field"><label>الفئة</label><select name="cat">${CATS.map(c=>`<option value="${esc(c.id)}" ${t.cat===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>المصدر (مجلد الأرشيف)</label><select name="src"><option value="">تلقائي حسب الفئة</option>${TPL_SOURCES.map(x=>`<option value="${esc(x.id)}" ${(t.src||'')===x.id?'selected':''}>${x.icon} ${esc(x.name)}</option>`).join('')}</select></div>
         <div class="field"><label>رمز الرقم المرجعي (2–8 أحرف/أرقام) *</label><input name="code" dir="ltr" maxlength="8" value="${esc(t.code)}" placeholder="مثال: TLB"></div>
         <div class="field"><label>أيقونة (اختياري)</label><input name="icon" value="${esc(t.icon||'✉️')}" maxlength="8"></div>
         <div class="field"><label>وصف مختصر</label><input name="desc" value="${esc(t.desc||'')}"></div>
@@ -1622,7 +1715,7 @@ function templateEditorModal(templateId){
     const duplicate=allTemplates().find(x=>x.code===code && x.id!==t.id);
     if(duplicate){toast('هذا الرمز مستخدم في نموذج آخر','err');return;}
     fields.push({k:'date',type:'date',label:'تاريخ الخطاب'});
-    const item={...t,id:t.id||'custom_'+uid(),name,cat:data.cat,code,icon:data.icon.trim()||'✉️',desc:data.desc.trim(),fields,personKey:data.personKey||'',toText:data.toText.trim(),subjectText:data.subjectText.trim()||name,bodyText:data.bodyText.trim(),closingText:data.closingText.trim()};
+    const item={...t,id:t.id||'custom_'+uid(),name,cat:data.cat,src:data.src||'',code,icon:data.icon.trim()||'✉️',desc:data.desc.trim(),fields,personKey:data.personKey||'',toText:data.toText.trim(),subjectText:data.subjectText.trim()||name,bodyText:data.bodyText.trim(),closingText:data.closingText.trim()};
     const list=[...(DB.settings.customTemplates||[])];
     const idx=list.findIndex(x=>x.id===item.id); if(idx>=0) list[idx]=item; else list.push(item);
     await persistSettings({customTemplates:list});
@@ -2249,6 +2342,7 @@ function supplierRenameDossierModal(dossier){
 /* --- الأرشيف --- */
 function bindArchive(){
   $$('[data-archive-section]').forEach(b=>b.onclick=()=>{archiveSection=b.dataset.archiveSection;render('archive');});
+  if(archiveSection==='models') bindArchiveModelsTab();
   if(archiveSection==='suppliers'){
     $$('[data-supplier-mode]').forEach(b=>b.onclick=()=>{supplierArchiveMode=b.dataset.supplierMode;render('archive');});
     const sf=$('#supplierArchiveFilter'); if(sf) sf.onchange=()=>{supplierArchiveFilter=sf.value;supplierArchiveOpenFolder=sf.value;supplierArchiveOpenDossier='';renderSupplierArchiveRoute();};
