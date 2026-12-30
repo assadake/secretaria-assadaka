@@ -300,29 +300,20 @@ function viewCredits(){
     list = list.filter(d=>d.stage === creditFilter.chip);
   }
   return `
-    <div class="page-head" style="margin-bottom:8px">
-      <div>
-        <h2 class="page-title" style="margin-bottom:2px">🏦 الاعتمادات المستندية لاستيراد البضائع</h2>
-        <div class="page-sub">فتح اعتمادات مستندية لشراء البضائع المستوردة بسعر الصرف الرسمي المعتمد من مصرف ليبيا المركزي (USD / EUR) — قرار الموافقة أو الرفض كاملاً، وتغطية نقدية 100% بالدينار الليبي.</div>
-      </div>
-      <button class="btn btn-primary" data-new="1">＋ فتح اعتماد مستندي جديد</button>
+    <div class="cr-summary">
+      <span><b>${stats.active}</b> جارٍ</span>
+      <span><b>${stats.pending}</b> قيد الدراسة</span>
+      <span><b>${stats.approved}</b> مُوافق عليه</span>
+      <span><b>${stats.rejected}</b> مرفوض</span>
+      ${stats.urgent?`<span class="badge red">${stats.urgent} يحتاج تدخلاً</span>`:''}
+      <div class="spacer"></div>
+      <button class="btn btn-primary" data-cr-new>＋ فتح اعتماد مستندي جديد</button>
     </div>
-
-    <div class="stats" style="margin-bottom:12px">
-      <div class="stat"><div class="ico">🏦</div><div><div class="v">${stats.active}</div><div class="l">اعتماد جارٍ</div></div></div>
-      <div class="stat gold"><div class="ico">⏳</div><div><div class="v">${stats.pending}</div><div class="l">قيد الدراسة</div></div></div>
-      <div class="stat green"><div class="ico">✔</div><div><div class="v">${stats.approved}</div><div class="l">مُوافق عليه</div></div></div>
-      <div class="stat red"><div class="ico">✘</div><div><div class="v">${stats.rejected}</div><div class="l">مرفوض</div></div></div>
-      <div class="stat"><div class="ico">💱</div><div><div class="v">${fnum(stats.total)}</div><div class="l">إجمالي القيمة بالعملة الأجنبية</div></div></div>
-      <div class="stat"><div class="ico">🛅</div><div><div class="v">${fnum(stats.totalLYD)}</div><div class="l">إجمالي التغطية بالدينار</div></div></div>
-      <div class="stat ${stats.urgent?'red':'green'}"><div class="ico">⚠️</div><div><div class="v">${stats.urgent}</div><div class="l">به تنبيه جمركي / انتهاء صلاحية</div></div></div>
-    </div>
-
-    <div class="card" style="margin-bottom:14px;background:#f7fafd">
-      <div class="small" style="margin:2px 0">
-        <b>تذكير:</b> الاعتمادات المستندية مخصصة لشراء البضائع المستوردة بالسعر الرسمي لـ <b>USD / EUR</b> المعتمد من مصرف ليبيا المركزي. التغطية النقدية 100% بالدينار، والقرار هو <b>موافقة كاملة أو رفض</b> — لا يتم الموافقة على مبلغ جزئي.
-      </div>
-    </div>
+    <details class="cr-help">
+      <summary>الإجماليات والقواعد</summary>
+      <p>إجمالي القيمة بالعملة الأجنبية: <b>${fnum(stats.total)}</b> — إجمالي التغطية بالدينار: <b>${fnum(stats.totalLYD)}</b></p>
+      <p>الاعتمادات المستندية مخصصة لشراء البضائع المستوردة بالسعر الرسمي لـ <b>USD / EUR</b> المعتمد من مصرف ليبيا المركزي. التغطية النقدية 100% بالدينار، والقرار هو <b>موافقة كاملة أو رفض</b> — لا تتم الموافقة على مبلغ جزئي.</p>
+    </details>
 
     <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
       <input id="crSearch" class="input" style="flex:1;min-width:220px" placeholder="بحث في المصدّر / البضاعة / رقم الاعتماد...">
@@ -610,7 +601,7 @@ function bindCredits(){
   const box = $('#view');
   if(!box) return;
 
-  const newBtn = box.querySelector('[data-new]');
+  const newBtn = box.querySelector('[data-cr-new]');
   if(newBtn) newBtn.onclick = ()=> lcFormModal(null);
 
   const search = box.querySelector('#crSearch');

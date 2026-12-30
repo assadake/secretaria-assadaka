@@ -1169,6 +1169,186 @@ html[data-theme="dark"] .ord-col-row input[type="text"]{background:var(--card);c
 .model-card-main{flex:1;min-width:0}
 .model-card-desc{flex:1}
 </style>
+<style>/* ================= Refonte : interface calme et aérée ================= */
+:root{--bg:#f7f8fa;--line:#e6e9ef;--soft:#f4f6f9;--radius:12px;--shadow:none;--accent-soft:#eaf0fa;--accent-ink:#17345f}
+html[data-theme="dark"]{--accent-soft:#213353;--accent-ink:#dbe7ff}
+
+@media screen{
+body{font-size:15px}
+.app{grid-template-columns:232px minmax(0,1fr)}
+
+/* Menu latéral clair */
+.sidebar{background:var(--card);color:var(--ink);border-inline-end:1px solid var(--line);gap:14px}
+.brand{border-bottom:0;padding-bottom:0}
+.brand img{border:1px solid var(--line)}
+.brand .bs{color:var(--muted)}
+.side-new{justify-content:center;padding:11px}
+.nav{gap:2px}
+.nav a{color:var(--muted);font-weight:600;padding:9px 12px}
+.nav a:hover{background:var(--soft);color:var(--ink)}
+.nav a.active{background:var(--accent-soft);color:var(--accent-ink);box-shadow:none}
+.nav a .ic{display:grid;place-items:center}
+.nav a .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav-sep{height:1px;background:var(--line);margin:10px 4px}
+.side-foot{color:var(--muted);border-top:0}
+
+/* Barre supérieure : titre + l'essentiel */
+.topbar{background:var(--bg)!important;border-bottom:0;padding:18px 32px 6px;position:static;gap:12px}
+.topbar h1{font-size:22px}
+.topbar .sub{display:none}
+.co-switch{background:var(--card)}
+#syncBadge.green{font-size:0;padding:0;width:10px;height:10px;background:var(--green);border-radius:50%}
+.content{padding:14px 32px 48px;max-width:1280px;margin-inline:auto}
+
+.subnav{display:flex;gap:4px;padding:8px 32px 0;width:100%;max-width:1280px;margin-inline:auto;overflow-x:auto;border-bottom:1px solid var(--line)}
+.subnav:empty{display:none}
+.subnav button{background:none;border:0;border-bottom:2px solid transparent;padding:7px 14px;cursor:pointer;color:var(--muted);font-weight:600;white-space:nowrap}
+.subnav button[aria-current="page"]{color:var(--accent-ink);border-bottom-color:currentColor}
+
+/* Menus « ⋯ » */
+.menu{position:relative}
+.menu>summary{list-style:none;cursor:pointer;justify-content:center;min-width:40px;font-size:18px}
+.menu>summary::-webkit-details-marker{display:none}
+.menu-pop{position:absolute;inset-inline-end:0;top:calc(100% + 6px);min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(16,36,72,.16);padding:6px;z-index:40;display:flex;flex-direction:column}
+.menu-item{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;text-align:start;color:var(--ink)}
+.menu-item:hover{background:var(--soft)}
+.menu-item.danger{color:var(--red)}
+.menu-theme #themeToggle{background:none;border:0;padding:0;cursor:pointer}
+
+/* Surfaces */
+.card{box-shadow:none;border:1px solid var(--line);padding:20px}
+.btn{font-weight:600}
+
+/* Compteurs : une ligne discrète au lieu de grosses cartes */
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px!important}
+.stat{box-shadow:none;border:1px solid var(--line);border-radius:999px;padding:5px 14px;gap:0}
+.stat .ico{display:none}
+.stat>div:last-child{display:flex;align-items:baseline;gap:7px}
+.stat .v{font-size:15px}
+.stat.red .v{color:var(--red)}
+.stat.gold .v{color:#a87700}
+
+/* Tableaux plus respirants */
+.tbl th{background:transparent;font-weight:600;color:var(--muted)}
+.tbl td{padding-block:13px}
+
+/* Listes */
+.plain{list-style:none;margin:0;padding:0}
+.plain>li{border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px}
+.plain>li:last-child{border-bottom:0}
+.row-btn{flex:1;min-width:0;display:flex;align-items:center;gap:14px;background:none;border:0;padding:12px 6px;cursor:pointer;text-align:start;border-radius:8px}
+.row-btn:hover{background:var(--soft)}
+.row-main{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.5}
+.row-main b,.row-main small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-main small,.row-meta small{color:var(--muted);font-size:12.5px}
+.row-meta{display:flex;flex-direction:column;align-items:flex-end;line-height:1.5}
+.row-ref{font-size:12px;color:var(--muted);direction:ltr;unicode-bidi:embed;white-space:nowrap}
+.link-btn{background:none;border:0;color:var(--navy2);cursor:pointer;padding:4px 0;font-weight:600;font-size:13px}
+html[data-theme="dark"] .link-btn{color:#7fb0ff}
+
+/* Accueil */
+.home{display:flex;flex-direction:column;gap:28px;max-width:1040px;margin-inline:auto}
+.home-search{display:flex;gap:8px}
+.home-search input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:13px 18px;font-size:16px}
+.home-h{font-size:16px;margin-bottom:12px}
+.quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.quick-item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 16px;cursor:pointer;font-weight:600;text-align:start}
+.quick-item:hover{border-color:var(--navy2);background:var(--accent-soft)}
+.quick-item span{font-size:20px}
+.quick-more{color:var(--muted);justify-content:center}
+.home-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.calm{color:var(--muted);padding:18px 0;text-align:center}
+
+/* Archive */
+.card.pad0.archive{overflow:visible}
+.ar-head{display:flex;gap:10px;align-items:flex-start;padding:16px 18px 0;flex-wrap:wrap}
+.ar-head .search{flex:1;min-width:220px}
+.ar-head input,.ar-head select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px}
+.ar-filters>summary{list-style:none}
+.ar-filters[open]{flex-basis:100%}
+.ar-filters[open]>summary{width:max-content}
+.ar-filter-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding-top:12px}
+.ar-filter-row label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);min-width:150px}
+.ar-count{font-size:12.5px;color:var(--muted);padding:12px 18px 4px}
+.ar-list{padding:0 12px 8px}
+
+/* Rédaction : les champs d'abord */
+.current-template{background:none;border:0;padding:8px 0 0}
+.current-template>.small,.current-template>.badge{display:none}
+.adv{border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-top:14px}
+.adv>summary,.cr-help>summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--muted)}
+.adv[open]{padding-bottom:12px}
+.adv>.field{margin-top:8px}
+.compose-bar{display:flex;gap:8px;position:sticky;background:var(--card);padding:12px 0;margin-top:14px;border-top:1px solid var(--line);z-index:5}
+.compose-bar>.btn{flex:1;justify-content:center}
+.compose-bar .menu-pop{top:auto;bottom:calc(100% + 6px)}
+
+/* La barre d'actions reste visible dès l'ouverture */
+@media (min-width:1181px){.panel-sticky{top:12px;max-height:calc(100vh - 165px);padding-bottom:0}}
+.panel .compose-bar{bottom:0;padding-bottom:14px}
+#refHint{padding-bottom:12px}
+
+/* Suivi, documents, catalogue : une seule information à la fois */
+.route-trackers .stats,.route-group .stats,.route-articles .stats,.route-articles .alert.info,.route-group [data-go="trackers"]{display:none!important}
+.route-group .exemplar-sheet>:last-child{margin-bottom:6px}
+.route-archive .flex.mb14 .btn{border:0;background:none;color:var(--muted);padding:4px 10px}
+.route-archive .flex.mb14 .btn.btn-primary{background:var(--accent-soft);color:var(--accent-ink)}
+.toolbar-more .menu-pop{min-width:230px}
+
+/* Suivi fournisseurs */
+.sup-list{display:flex;flex-direction:column;gap:8px}
+.sup-item{border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.sup-item>summary{display:flex;align-items:center;gap:14px;padding:12px 16px;cursor:pointer;flex-wrap:wrap}
+.sup-date{font-size:12.5px;color:var(--muted);min-width:130px}
+.sup-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:14px 16px;border-top:1px solid var(--line)}
+.sup-field{display:flex;flex-direction:column;font-size:12.5px;color:var(--muted);gap:3px}
+.sup-field input,.sup-field select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 10px;font-size:14px;width:100%}
+.sup-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+
+/* Crédits documentaires */
+.cr-summary{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:6px;color:var(--muted)}
+.cr-summary b{color:var(--ink);font-size:17px}
+.cr-help{margin-bottom:12px;font-size:13.5px}
+#crSearch,#crFilterStage{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px}
+
+/* Documents des sociétés : sans bandeau d'en-tête à l'écran */
+.exemplar-sheet{background:none;border:0;box-shadow:none}
+.exemplar-sheet>:not(:last-child){display:none}
+.exemplar-sheet>:last-child{background:none!important;border:0!important;padding:0!important}
+
+/* Catalogue : colonnes techniques masquées par défaut */
+.tbl-articles:not(.all-cols) :is(th,td):is(:nth-child(4),:nth-child(6),:nth-child(7)){display:none}
+.cols-toggle{margin:0 18px 8px}
+
+/* Sections repliables (réglages) */
+.fold>:first-child{cursor:pointer;margin-bottom:0}
+.fold>:first-child::after{content:"+";margin-inline-start:auto;color:var(--muted);font-size:20px;font-weight:400;float:left}
+.fold.open>:first-child{margin-bottom:14px}
+.fold.open>:first-child::after{content:"−"}
+.fold:not(.open)>:not(:first-child){display:none!important}
+.fold-stack{display:flex!important;flex-direction:column;gap:10px}
+.fold-stack>.card{margin:0!important}
+}
+
+@media screen and (max-width:860px){
+.app{display:block}
+.topbar{padding:12px 14px 4px;flex-wrap:wrap}
+.co-switch{display:none}
+.content{padding:12px 14px 40px}
+.subnav{padding:4px 10px 0}
+.home-cols{grid-template-columns:1fr}
+.quick{grid-template-columns:1fr 1fr}
+.row-meta .row-ref{display:none}
+.sidebar{background:var(--card)}
+}
+@media print{.subnav,.compose-bar,.cols-toggle{display:none!important}}
+
+.menu>summary{font-size:14px}
+#topMenu>summary,.row-menu>summary{font-size:18px}
+html[data-theme="dark"] .topbar h1{color:var(--ink)}
+html[data-theme="dark"] .nav a{color:var(--muted)}
+html[data-theme="dark"] .nav a.active{color:var(--accent-ink)}
+</style>
 
 </head>
 <body>
@@ -1188,31 +1368,15 @@ html[data-theme="dark"] .ord-col-row input[type="text"]{background:var(--card);c
       </div>
       <button class="sidebar-close btn btn-sm" id="sidebarClose" type="button" aria-label="إغلاق القائمة">✕</button>
     </div>
+    <button class="btn btn-primary side-new" type="button" data-go="new">+ خطاب جديد</button>
     <nav class="nav">
-      <div class="nav-group">
-        <div class="nav-caption">الرئيسية</div>
-        <a data-route="dash"><span class="ic">⌂</span> لوحة التحكم</a>
-      </div>
-      <div class="nav-group">
-        <div class="nav-caption">المراسلات</div>
-        <a data-route="new"><span class="ic">✎</span> إنشاء خطاب</a>
-        <a data-route="archive"><span class="ic">▤</span> الأرشيف</a>
-        <a data-route="credits"><span class="ic">▣</span> الاعتمادات المستندية</a>
-      </div>
-      <div class="nav-group">
-        <div class="nav-caption">المتابعة والوثائق</div>
-        <a data-route="trackers"><span class="ic">▦</span> جداول المتابعة</a>
-        <a data-route="supplierTracking"><span class="ic">🚚</span> متابعة الموردين</a>
-        <a data-route="supplierDocs"><span class="ic">📁</span> وثائق الموردين</a>
-        <a data-route="articles"><span class="ic">🏷️</span> قاعدة الأصناف</a>
-        <a data-route="group"><span class="ic">▧</span> وثائق المجموعة</a>
-      </div>
-      <div class="nav-group">
-        <div class="nav-caption">الإدارة</div>
-        <a data-route="employees"><span class="ic">♙</span> الموظفون</a>
-        <a data-route="companies"><span class="ic">▣</span> الشركات</a>
-        <a data-route="settings"><span class="ic">⚙</span> الإعدادات</a>
-      </div>
+        <a data-route="dash" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10"/></svg></span> الرئيسية</a>
+        <a data-route="archive" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg></span> المراسلات</a>
+        <a data-route="supplierTracking" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span> الموردون</a>
+        <a data-route="trackers" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 1.5-2M4 12l1 1 1.5-2M4 18l1 1 1.5-2"/></svg></span> المتابعة والوثائق</a>
+        <a data-route="credits" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 12 4l9 5M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg></span> الاعتمادات</a>
+        <div class="nav-sep"></div>
+        <a data-route="settings" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></span> الإدارة</a>
     </nav>
     <div class="side-foot" id="modeNote">
       نسخة محلية — البيانات محفوظة على هذا الجهاز<br>
@@ -1229,17 +1393,22 @@ html[data-theme="dark"] .ord-col-row input[type="text"]{background:var(--card);c
         <div class="sub" id="pageSub">نظرة عامة</div>
       </div>
       <div class="spacer"></div>
-      <span id="updBadge" class="badge gold no-print" style="display:none;cursor:pointer"></span>
       <span id="syncBadge" class="badge grey no-print">محلي (هذا المتصفح)</span>
-      <button id="themeToggle" class="btn btn-sm btn-icon no-print" type="button" title="الوضع الداكن" aria-label="تبديل الوضع الداكن / الفاتح">🌙</button>
-      <button id="logoutBtn" class="btn btn-sm no-print" style="display:none" title="تسجيل الخروج وقفل الجلسة">🔒 خروج</button>
       <div class="co-switch no-print" title="الشركة النشطة">
         <span class="lbl">الشركة:</span>
         <select id="coSwitch"></select>
       </div>
-      <button class="btn btn-sm no-print" onclick="window.print()">🖨 طباعة الصفحة</button>
-      <button class="btn btn-primary no-print" data-go="new">+ خطاب جديد</button>
+      <details class="menu no-print" id="topMenu">
+        <summary class="btn btn-sm" aria-label="خيارات أخرى" title="خيارات أخرى">⋯</summary>
+        <div class="menu-pop">
+          <button class="menu-item" type="button" onclick="window.print()">طباعة الصفحة</button>
+          <label class="menu-item menu-theme"><button id="themeToggle" type="button" title="الوضع الداكن" aria-label="تبديل الوضع الداكن / الفاتح">🌙</button><span>تبديل المظهر</span></label>
+          <button id="logoutBtn" class="menu-item" type="button" style="display:none">تسجيل الخروج</button>
+          <span id="updBadge" class="badge gold" style="display:none;cursor:pointer"></span>
+        </div>
+      </details>
     </header>
+    <nav class="subnav no-print" id="subnav" aria-label="أقسام الصفحة"></nav>
     <main class="content" id="view"></main>
   </div>
 </div>
@@ -3592,29 +3761,20 @@ function viewCredits(){
     list = list.filter(d=>d.stage === creditFilter.chip);
   }
   return `
-    <div class="page-head" style="margin-bottom:8px">
-      <div>
-        <h2 class="page-title" style="margin-bottom:2px">🏦 الاعتمادات المستندية لاستيراد البضائع</h2>
-        <div class="page-sub">فتح اعتمادات مستندية لشراء البضائع المستوردة بسعر الصرف الرسمي المعتمد من مصرف ليبيا المركزي (USD / EUR) — قرار الموافقة أو الرفض كاملاً، وتغطية نقدية 100% بالدينار الليبي.</div>
-      </div>
-      <button class="btn btn-primary" data-new="1">＋ فتح اعتماد مستندي جديد</button>
+    <div class="cr-summary">
+      <span><b>${stats.active}</b> جارٍ</span>
+      <span><b>${stats.pending}</b> قيد الدراسة</span>
+      <span><b>${stats.approved}</b> مُوافق عليه</span>
+      <span><b>${stats.rejected}</b> مرفوض</span>
+      ${stats.urgent?`<span class="badge red">${stats.urgent} يحتاج تدخلاً</span>`:''}
+      <div class="spacer"></div>
+      <button class="btn btn-primary" data-cr-new>＋ فتح اعتماد مستندي جديد</button>
     </div>
-
-    <div class="stats" style="margin-bottom:12px">
-      <div class="stat"><div class="ico">🏦</div><div><div class="v">${stats.active}</div><div class="l">اعتماد جارٍ</div></div></div>
-      <div class="stat gold"><div class="ico">⏳</div><div><div class="v">${stats.pending}</div><div class="l">قيد الدراسة</div></div></div>
-      <div class="stat green"><div class="ico">✔</div><div><div class="v">${stats.approved}</div><div class="l">مُوافق عليه</div></div></div>
-      <div class="stat red"><div class="ico">✘</div><div><div class="v">${stats.rejected}</div><div class="l">مرفوض</div></div></div>
-      <div class="stat"><div class="ico">💱</div><div><div class="v">${fnum(stats.total)}</div><div class="l">إجمالي القيمة بالعملة الأجنبية</div></div></div>
-      <div class="stat"><div class="ico">🛅</div><div><div class="v">${fnum(stats.totalLYD)}</div><div class="l">إجمالي التغطية بالدينار</div></div></div>
-      <div class="stat ${stats.urgent?'red':'green'}"><div class="ico">⚠️</div><div><div class="v">${stats.urgent}</div><div class="l">به تنبيه جمركي / انتهاء صلاحية</div></div></div>
-    </div>
-
-    <div class="card" style="margin-bottom:14px;background:#f7fafd">
-      <div class="small" style="margin:2px 0">
-        <b>تذكير:</b> الاعتمادات المستندية مخصصة لشراء البضائع المستوردة بالسعر الرسمي لـ <b>USD / EUR</b> المعتمد من مصرف ليبيا المركزي. التغطية النقدية 100% بالدينار، والقرار هو <b>موافقة كاملة أو رفض</b> — لا يتم الموافقة على مبلغ جزئي.
-      </div>
-    </div>
+    <details class="cr-help">
+      <summary>الإجماليات والقواعد</summary>
+      <p>إجمالي القيمة بالعملة الأجنبية: <b>${fnum(stats.total)}</b> — إجمالي التغطية بالدينار: <b>${fnum(stats.totalLYD)}</b></p>
+      <p>الاعتمادات المستندية مخصصة لشراء البضائع المستوردة بالسعر الرسمي لـ <b>USD / EUR</b> المعتمد من مصرف ليبيا المركزي. التغطية النقدية 100% بالدينار، والقرار هو <b>موافقة كاملة أو رفض</b> — لا تتم الموافقة على مبلغ جزئي.</p>
+    </details>
 
     <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
       <input id="crSearch" class="input" style="flex:1;min-width:220px" placeholder="بحث في المصدّر / البضاعة / رقم الاعتماد...">
@@ -3902,7 +4062,7 @@ function bindCredits(){
   const box = $('#view');
   if(!box) return;
 
-  const newBtn = box.querySelector('[data-new]');
+  const newBtn = box.querySelector('[data-cr-new]');
   if(newBtn) newBtn.onclick = ()=> lcFormModal(null);
 
   const search = box.querySelector('#crSearch');
@@ -6454,7 +6614,7 @@ function beginLetterDocumentImport(file){openDocumentReader(file,text=>reviewLet
    نظام المراسلات وأرشفة الخطابات — السكرتارية
    ============================================================ */
 const STORE_KEY = 'sirr_secretariat_v2';
-const APP_VER = '1.9.8';
+const APP_VER = '1.10.0';
 
 /* ============================================================
    وضع التشغيل: خادم مشترك (API) أو ملف محلي (localStorage)
@@ -7167,103 +7327,47 @@ function render(route){
    لوحة التحكم
    ============================================================ */
 function viewDash(){
-  const L = DB.letters;
-  const y = new Date().getFullYear(), m = new Date().getMonth();
-  const thisMonth = L.filter(l=>{ const d=new Date(l.createdAt); return d.getFullYear()===y && d.getMonth()===m; }).length;
-  const archived = L.filter(l=>l.status==='archived').length;
-  const company = activeCompany();
-  const recent = [...L].sort((a,b)=>b.createdAt-a.createdAt).slice(0,7);
-  const byTpl = {};
-  L.forEach(l=> byTpl[l.tplName] = (byTpl[l.tplName]||0)+1);
-  const topTpls = Object.entries(byTpl).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const maxTop = topTpls.length? topTpls[0][1] : 1;
+  ensureGroupDefaultsOn(DB);
+  crEnsure(DB);
+  const recent = [...DB.letters].sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
+  const late = (DB.credits||[]).filter(d=>creditHealth(d).level==='danger' && d.stage!=='close' && d.decision!=='rejected')
+    .map(d=>({go:'credits/'+d.id, title:d.supplierName||'اعتماد مستندي', detail:creditHealth(d).label, badge:'اعتماد', tone:'red'}));
+  const alerts = collectGroupAlerts().map(a=>({jump:a.kind+':'+a.targetId, title:a.title, detail:a.detail,
+    badge:a.state==='expired'?'منتهي':a.days+' يوم', tone:a.state==='expired'?'red':'gold'}));
+  const todo = [...late, ...alerts];
+  const quick = ['att_work','att_salary','mission','leave','letter','supplier_order_ar']
+    .map(id=>allTemplates(false).find(t=>t.id===id)).filter(Boolean);
 
   return `
-  <div class="stats">
-    <div class="stat"><div class="ico">📚</div><div><div class="v">${L.length}</div><div class="l">إجمالي الخطابات في الأرشيف</div></div></div>
-    <div class="stat green"><div class="ico">✅</div><div><div class="v">${archived}</div><div class="l">خطابات مُعتمدة ومؤرشفة</div></div></div>
-    <div class="stat gold" style="cursor:pointer" data-go="trackers"><div class="ico">📊</div><div><div class="v">${(DB.trackers||[]).length}</div><div class="l">جداول المتابعة النشطة</div></div></div>
-    <div class="stat red" style="cursor:pointer" data-go="group"><div class="ico">🗂️</div><div><div class="v">${(DB.groupDocs||[]).length}</div><div class="l">وثائق المجموعة المشتركة</div></div></div>
-  </div>
+  <div class="home">
+    <form class="home-search" id="homeSearch" role="search">
+      <input id="homeQuery" type="search" placeholder="ابحث عن خطاب: اسم الشخص، الرقم المرجعي أو الموضوع…" aria-label="بحث في الأرشيف">
+      <button class="btn btn-primary" type="submit">بحث</button>
+    </form>
 
-  ${renderDashGroupAlertsHTML()}
-
-  ${(()=>{ crEnsure(DB); const all = DB.credits||[]; if(!all.length) return '';
-    const cs = creditStats(all);
-    const attention = all.filter(d=>creditHealth(d).level==='danger' && d.stage!=='close' && d.decision!=='rejected').slice(0,4);
-    return `<div class="card" style="margin-bottom:16px">
-      <div class="card-h"><h3>🏦 الاعتمادات المستندية لاستيراد البضائع</h3>
-        <span class="badge blue">${cs.active} اعتماد جارٍ</span>
-        ${cs.late? `<span class="badge red">${cs.late} يحتاج تدخلاً</span>`:''}
-        <div class="spacer"></div>
-        <button class="btn btn-sm btn-primary" data-go="credits">فتح منطقة الاعتمادات ←</button>
+    <section>
+      <h2 class="home-h">ماذا تريد أن تكتب؟</h2>
+      <div class="quick">
+        ${quick.map(t=>`<button type="button" class="quick-item" data-new="${esc(t.id)}"><span>${esc(t.icon)}</span>${esc(t.name.split(' — ')[0].split(' (')[0])}</button>`).join('')}
+        <button type="button" class="quick-item quick-more" data-go="new">كل النماذج ←</button>
       </div>
-      ${attention.length? `<div class="small muted mb10">اعتمادات تحتاج متابعة (مهلة جمركي / انتهاء صلاحية):</div>
-      ${attention.map(d=>`<div class="flex" style="justify-content:space-between;border-bottom:1px dashed var(--line);padding:7px 0;flex-wrap:wrap">
-        <span><b>${esc(d.supplierName||'المستفيد')}</b> <span class="small muted">${esc(d.goodsDesc||'')} · ${esc(d.currency||'USD')} ${fnum(d.amountFX)}</span></span>
-        <span class="badge red">${esc(creditHealth(d).label)}</span>
-        <button class="btn btn-sm" data-go="credits/${esc(d.id)}">متابعة ←</button>
-      </div>`).join('')}`
-      : `<div class="small muted">لا توجد اعتمادات متأخرة — ${cs.approved} مُوافق عليه، ${cs.pending} قيد الدراسة حتى الآن.</div>`}
-    </div>`;
-  })()}
+    </section>
 
-  <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:16px" class="dash-grid">
-    <div class="card pad0">
-      <div class="card-h" style="padding:16px 18px 0;margin-bottom:10px">
-        <h3>أحدث الخطابات</h3><div class="spacer"></div>
-        <button class="btn btn-sm" data-go="archive">عرض الأرشيف كاملاً ←</button>
-      </div>
-      ${recent.length ? `
-      <div class="table-wrap">
-        <table class="tbl">
-          <thead><tr><th>الرقم</th><th>النموذج</th><th>المعني</th><th>التاريخ</th><th></th></tr></thead>
-          <tbody>
-          ${recent.map(l=>`<tr>
-            <td class="ref">${esc(l.ref)}</td>
-            <td>${esc(l.tplName)}<div class="sub">${esc(l.tplCatName||'')}</div></td>
-            <td>${esc(l.person||'—')}</td>
-            <td class="small muted">${fdate(toISO(l.createdAt),'short')}</td>
-            <td><div class="row-actions"><button class="btn btn-sm" data-open="${l.id}">عرض</button></div></td>
-          </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>` : `<div class="empty"><span class="big">📄</span>لا توجد خطابات بعد — ابدأ بإنشاء خطاب جديد</div>`}
-    </div>
+    <div class="home-cols">
+      <section class="card">
+        <div class="card-h"><h3>يحتاج إلى انتباهك</h3>${todo.length?`<span class="badge red">${todo.length}</span>`:''}</div>
+        ${todo.length ? `<ul class="plain">${todo.slice(0,5).map(x=>`<li><button type="button" class="row-btn" ${x.go?`data-go="${esc(x.go)}"`:`data-alert-jump="${esc(x.jump)}"`}>
+            <span class="row-main"><b>${esc(x.title)}</b><small>${esc(x.detail)}</small></span><span class="badge ${x.tone}">${esc(x.badge)}</span></button></li>`).join('')}</ul>
+          ${todo.length>5?'<button type="button" class="link-btn" data-go="trackers">عرض الباقي في جداول المتابعة ←</button>':''}`
+        : '<div class="calm">✓ لا توجد مهل منتهية أو قريبة.</div>'}
+      </section>
 
-    <div style="display:flex;flex-direction:column;gap:16px">
-      <div class="card">
-        <div class="card-h"><h3>خطاب جديد</h3></div>
-        <div class="small muted mb10">اختر النموذج المناسب وابدأ مباشرة:</div>
-        <div style="display:flex;flex-direction:column;gap:7px">
-          ${['att_work','att_salary','mission','leave','letter','supplier_order_ar'].map(id=>{
-            const t = TPL_BY_ID[id]; if(!t) return '';
-            return `<button class="btn" style="justify-content:flex-start" data-new="${t.id}"><span>${t.icon}</span> ${t.name}</button>`;
-          }).join('')}
-        </div>
-        <div class="hr"></div>
-        <button class="btn btn-primary" style="width:100%;justify-content:center" data-go="new">كل النماذج (${allTemplates(false).length}) ←</button>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h3>الشركة النشطة</h3></div>
-        <div class="pill-co mb10">${esc(company.short)} — ${esc(company.code)}</div>
-        <div class="small muted" style="line-height:1.8">
-          ${esc(company.address||'—')}<br>
-          ${esc(company.phone||'')}<br>
-          ${esc(company.email||'')} ${company.web? '· '+esc(company.web):''}
-        </div>
-        <button class="btn btn-sm mt14" data-go="companies">تغيير / تعديل الشركات</button>
-      </div>
-
-      ${topTpls.length? `<div class="card">
-        <div class="card-h"><h3>أكثر النماذج استخداماً</h3></div>
-        ${topTpls.map(([n,c])=>`
-          <div style="margin-bottom:9px">
-            <div class="flex" style="justify-content:space-between;font-size:12.5px"><span>${esc(n)}</span><b>${c}</b></div>
-            <div style="height:6px;background:#eef1f7;border-radius:6px;margin-top:3px"><div style="height:6px;border-radius:6px;background:linear-gradient(90deg,#12305f,#2b62b8);width:${Math.round(c/maxTop*100)}%"></div></div>
-          </div>`).join('')}
-      </div>`:''}
+      <section class="card">
+        <div class="card-h"><h3>آخر الخطابات</h3><div class="spacer"></div><button type="button" class="link-btn" data-go="archive">الأرشيف كاملاً ←</button></div>
+        ${recent.length ? `<ul class="plain">${recent.map(l=>`<li><button type="button" class="row-btn" data-open="${esc(l.id)}">
+            <span class="row-main"><b>${esc(l.person||l.subject||l.tplName)}</b><small>${esc(l.tplName)} · ${fdate(toISO(l.createdAt),'short')}</small></span><span class="row-ref">${esc(l.ref)}</span></button></li>`).join('')}</ul>`
+        : '<div class="calm">لم يُؤرشَف أي خطاب بعد.</div>'}
+      </section>
     </div>
   </div>`;
 }
@@ -7559,7 +7663,7 @@ function renderSupplierLegalArchive(supplier,legalEntries){
     </tr>`).join('')}</tbody></table></div>`:'<div class="empty supplier-dossier-empty"><span class="big">⚖️</span>لا توجد وثائق قانونية مؤرشفة لهذا المورد بعد. أضف السجل التجاري أو شهادة غرفة التجارة أو التسجيل الضريبي هنا مرة واحدة للمورد.</div>'}
   </div>`;
 }
-function archiveSectionTabs(){return `<div class="flex mb14 no-print" style="flex-wrap:wrap"><button class="btn ${archiveSection==='letters'?'btn-primary':''}" data-archive-section="letters">📨 الخطابات الصادرة</button><button class="btn ${archiveSection==='suppliers'?'btn-primary':''}" data-archive-section="suppliers">📦 ملفات الموردين</button><button class="btn ${archiveSection==='models'?'btn-primary':''}" data-archive-section="models">🧩 النماذج والمصادر</button></div>`;}
+function archiveSectionTabs(){return `<div class="flex mb14 no-print" style="flex-wrap:wrap"><button class="btn ${archiveSection==='letters'?'btn-primary':''}" data-archive-section="letters">📨 الخطابات الصادرة</button><button class="btn ${archiveSection==='models'?'btn-primary':''}" data-archive-section="models">🧩 النماذج والمصادر</button></div>`;}
 let archiveModelSrc = 'all';
 let archiveModelQ = '';
 function viewArchiveModels(){
@@ -7651,54 +7755,49 @@ function viewArchive(){
     if(archiveFilter.to && d > archiveFilter.to) return false;
     return true;
   });
+  const activeFilters=['tpl','company','from','to'].filter(k=>archiveFilter[k]).length;
   return `
   ${archiveSectionTabs()}
-  <div class="card pad0">
-    <div style="padding:16px 18px 0">
-      <div class="toolbar no-print">
-        <div class="search"><span class="mg">🔍</span>
-          <input id="fq" placeholder="بحث بالرقم المرجعي، الاسم، الموضوع..." value="${esc(archiveFilter.q)}">
-        </div>
-        <select id="ftpl">
-          <option value="">كل النماذج</option>
-          ${allTemplates().map(t=>`<option value="${esc(t.id)}" ${archiveFilter.tpl===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
-        </select>
-        <select id="fco">
-          <option value="">كل الشركات</option>
-          ${DB.companies.map(c=>`<option value="${c.id}" ${archiveFilter.company===c.id?'selected':''}>${esc(c.short)}</option>`).join('')}
-        </select>
-        <input type="date" id="ffrom" value="${archiveFilter.from}" title="من تاريخ">
-        <input type="date" id="fto" value="${archiveFilter.to}" title="إلى تاريخ">
-        <button class="btn btn-sm" data-act="csv">⬇ تصدير السجل CSV</button>
-        <button class="btn btn-sm" data-act="clear-filter">مسح الفلاتر</button>
+  <div class="card pad0 archive">
+    <div class="ar-head no-print">
+      <div class="search">
+        <input id="fq" type="search" placeholder="بحث بالرقم المرجعي، الاسم، الموضوع..." value="${esc(archiveFilter.q)}" aria-label="بحث">
       </div>
-      <div class="small muted" style="margin-bottom:8px">${rows.length} خطاب من أصل ${all.length}</div>
+      <details class="ar-filters" ${activeFilters?'open':''}>
+        <summary class="btn">تصفية${activeFilters?` (${activeFilters})`:''}</summary>
+        <div class="ar-filter-row">
+          <label>النموذج<select id="ftpl">
+            <option value="">كل النماذج</option>
+            ${allTemplates().map(t=>`<option value="${esc(t.id)}" ${archiveFilter.tpl===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
+          </select></label>
+          <label>الشركة<select id="fco">
+            <option value="">كل الشركات</option>
+            ${DB.companies.map(c=>`<option value="${c.id}" ${archiveFilter.company===c.id?'selected':''}>${esc(c.short)}</option>`).join('')}
+          </select></label>
+          <label>من<input type="date" id="ffrom" value="${archiveFilter.from}"></label>
+          <label>إلى<input type="date" id="fto" value="${archiveFilter.to}"></label>
+          <button type="button" class="btn btn-sm" data-act="clear-filter">مسح الفلاتر</button>
+          <button type="button" class="btn btn-sm" data-act="csv">تصدير CSV</button>
+        </div>
+      </details>
     </div>
-    ${rows.length ? `
-    <div class="table-wrap">
-      <table class="tbl">
-        <thead><tr>
-          <th>الرقم المرجعي</th><th>النموذج</th><th>المعني / الموضوع</th><th>الشركة</th><th>تاريخ الإنشاء</th><th>الحالة</th><th style="text-align:left">إجراءات</th>
-        </tr></thead>
-        <tbody>
-        ${rows.map(l=>`<tr>
-          <td class="ref">${esc(l.ref)}</td>
-          <td>${esc(l.tplName)}<div class="sub">${esc(l.tplCatName||'')}</div></td>
-          <td><b>${esc(l.person||'—')}</b>${l.subject? `<div class="sub">${esc(l.subject)}</div>`:''}</td>
-          <td class="small">${esc(l.companyShort||'')}</td>
-          <td class="small muted">${fdate(toISO(l.createdAt),'short')}</td>
-          <td><span class="badge ${l.status==='archived'?'green':'gold'}">${l.status==='archived'?'مؤرشف':'مسودة'}</span></td>
-          <td><div class="row-actions">
-            <button class="btn btn-sm btn-icon" data-open="${l.id}" title="عرض">👁</button>
-            <button class="btn btn-sm btn-icon" data-edit="${l.id}" title="تعديل">✏️</button>
-            <button class="btn btn-sm btn-icon" data-print="${l.id}" title="طباعة">🖨</button>
-            <button class="btn btn-sm btn-icon" data-word="${l.id}" title="تصدير Word">W</button>
-            <button class="btn btn-sm btn-icon" data-del="${l.id}" title="حذف">🗑</button>
-          </div></td>
-        </tr>`).join('')}
-        </tbody>
-      </table>
-    </div>` : `<div class="empty"><span class="big">🗂️</span>${all.length? 'لا نتائج مطابقة للبحث' : 'الأرشيف فارغ — أنشئ خطاباً جديداً وسيُحفظ هنا تلقائياً'}</div>`}
+    <div class="ar-count">${rows.length===all.length?`${all.length} خطاب`:`${rows.length} من ${all.length} خطاب`}</div>
+    ${rows.length ? `<ul class="plain ar-list">${rows.map(l=>`<li>
+        <button type="button" class="row-btn" data-open="${l.id}" title="عرض الخطاب">
+          <span class="row-main"><b>${esc(l.person||l.subject||l.tplName)}</b><small>${esc(l.tplName)}${l.person&&l.subject?` — ${esc(l.subject)}`:''}</small></span>
+          ${l.status==='archived'?'':'<span class="badge gold">مسودة</span>'}
+          <span class="row-meta"><span class="row-ref">${esc(l.ref)}</span><small>${fdate(toISO(l.createdAt),'short')}</small></span>
+        </button>
+        <details class="menu row-menu">
+          <summary class="btn btn-sm" aria-label="إجراءات" title="إجراءات">⋯</summary>
+          <div class="menu-pop">
+            <button type="button" class="menu-item" data-edit="${l.id}">تعديل</button>
+            <button type="button" class="menu-item" data-print="${l.id}">طباعة</button>
+            <button type="button" class="menu-item" data-word="${l.id}">تصدير Word</button>
+            <button type="button" class="menu-item danger" data-del="${l.id}">حذف</button>
+          </div>
+        </details>
+      </li>`).join('')}</ul>` : `<div class="empty">${all.length? 'لا نتائج مطابقة للبحث' : 'الأرشيف فارغ — أنشئ خطاباً جديداً وسيُحفظ هنا تلقائياً'}</div>`}
   </div>`;
 }
 function supplierDossierDisplayName(record){
@@ -7708,19 +7807,29 @@ function supplierDossierDisplayName(record){
   return `ملف قديم ${String(record?.id||'').slice(-6)}`;
 }
 function renderSupplierTrackingList(records){
-  if(!records.length) return `<div class="empty"><span class="big">🚚</span>لا توجد ملفات مطابقة. أنشئ ملف شراء أو توريد أولاً من تبويب الوثائق.</div>`;
-  return `<div class="table-wrap supplier-tracking-table-wrap"><table class="tbl supplier-tracking-table"><thead><tr><th>المورد / الشركة</th><th>اسم الملف</th><th>الوضع المالي</th><th>مرجع الاعتماد / الدفع</th><th>مرحلة التسليم</th><th>التسليم المتوقع</th><th>الاستلام الفعلي</th><th>مرجع الشحنة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>${records.map(d=>`<tr data-supplier-track-card="${esc(d.id)}">
-    <td><b>${esc(d.supplierName||'—')}</b><div class="small muted">${esc(companyById(d.companyId).short)}</div></td>
-    <td>${esc(supplierDossierDisplayName(d))}</td>
-    <td>${supplierDossierTypeSelect(d.financeType||'',`data-track-field="financeType"`,false)}</td>
-    <td><input data-track-field="financeRef" value="${esc(d.financeRef||'')}" placeholder="مرجع مالي" aria-label="مرجع الاعتماد أو الدفع"></td>
-    <td>${supplierDeliveryStatusSelect(d.deliveryStatus||'',`data-track-field="deliveryStatus"`)}</td>
-    <td><input type="date" data-track-field="expectedDeliveryDate" value="${esc(d.expectedDeliveryDate||'')}" aria-label="موعد التسليم المتوقع"></td>
-    <td><input type="date" data-track-field="actualDeliveryDate" value="${esc(d.actualDeliveryDate||'')}" aria-label="تاريخ الاستلام الفعلي"></td>
-    <td><input data-track-field="deliveryRef" value="${esc(d.deliveryRef||'')}" placeholder="مرجع الشحنة" aria-label="مرجع الشحنة"></td>
-    <td><input data-track-field="deliveryNotes" value="${esc(d.deliveryNotes||'')}" placeholder="ملاحظات" aria-label="ملاحظات المتابعة"></td>
-    <td><div class="row-actions supplier-track-actions"><button class="btn btn-sm btn-primary" data-supplier-track-save="${esc(d.id)}">حفظ</button><button class="btn btn-sm" data-supplier-dossier-mode="${esc(d.id)}" title="تغيير الوضع أو المرحلة">تغيير الوضع</button><button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}" title="طباعة التقرير">🖨</button></div></td>
-  </tr>`).join('')}</tbody></table></div>`;
+  if(!records.length) return `<div class="empty">لا توجد ملفات مطابقة. أنشئ ملف شراء أو توريد أولاً.</div>`;
+  const field=(label,control)=>`<label class="sup-field"><span>${label}</span>${control}</label>`;
+  return `<div class="sup-list">${records.map(d=>`<details class="sup-item" data-supplier-track-card="${esc(d.id)}" ${supplierArchiveOpenDossier===d.id?'open':''}>
+    <summary>
+      <span class="row-main"><b>${esc(d.supplierName||'—')}</b><small>${esc(supplierDossierDisplayName(d))} · ${esc(companyById(d.companyId).short)}</small></span>
+      <span class="badge blue">${esc(supplierDeliveryStatusLabel(d.deliveryStatus))}</span>
+      <span class="sup-date">${d.actualDeliveryDate?`استُلم ${esc(d.actualDeliveryDate)}`:d.expectedDeliveryDate?`متوقع ${esc(d.expectedDeliveryDate)}`:'بلا موعد'}</span>
+    </summary>
+    <div class="sup-body">
+      ${field('الوضع المالي',supplierDossierTypeSelect(d.financeType||'',`data-track-field="financeType"`,false))}
+      ${field('مرجع الاعتماد / الدفع',`<input data-track-field="financeRef" value="${esc(d.financeRef||'')}">`)}
+      ${field('مرحلة التسليم',supplierDeliveryStatusSelect(d.deliveryStatus||'',`data-track-field="deliveryStatus"`))}
+      ${field('التسليم المتوقع',`<input type="date" data-track-field="expectedDeliveryDate" value="${esc(d.expectedDeliveryDate||'')}">`)}
+      ${field('الاستلام الفعلي',`<input type="date" data-track-field="actualDeliveryDate" value="${esc(d.actualDeliveryDate||'')}">`)}
+      ${field('مرجع الشحنة',`<input data-track-field="deliveryRef" value="${esc(d.deliveryRef||'')}">`)}
+      ${field('ملاحظات',`<input data-track-field="deliveryNotes" value="${esc(d.deliveryNotes||'')}">`)}
+      <div class="sup-actions">
+        <button type="button" class="btn btn-primary" data-supplier-track-save="${esc(d.id)}">حفظ</button>
+        <button type="button" class="btn" data-supplier-dossier-mode="${esc(d.id)}">تغيير الوضع</button>
+        <button type="button" class="btn" data-supplier-dossier-print="${esc(d.id)}">طباعة التقرير</button>
+      </div>
+    </div>
+  </details>`).join('')}</div>`;
 }
 function supplierDossierModeModal(dossier){
   if(!dossier)return;
@@ -8260,6 +8369,8 @@ async function toggleCustomTemplate(id){
    ============================================================ */
 function bindView(name){
   if(name==='dash'){
+    const search=$('#homeSearch');
+    if(search) search.onsubmit=e=>{e.preventDefault();archiveSection='letters';archiveFilter={q:$('#homeQuery').value,tpl:'',company:'',from:'',to:''};go('archive');};
     $$('[data-open]').forEach(b=>b.onclick=()=>openRecordModal(b.dataset.open));
     $$('[data-alert-jump]').forEach(el=>el.onclick=()=>{
       const [kind, tid] = el.dataset.alertJump.split(':');
@@ -9773,6 +9884,137 @@ async function boot(){
   setInterval(checkForUpdate, 10 * 60 * 1000);
 }
 document.addEventListener('DOMContentLoaded', boot);
+</script>
+<script>/* ============================================================
+   Refonte : navigation par sections et allègement des écrans.
+   Ne contient aucune logique métier : les éléments sont déplacés
+   ou repliés, leurs gestionnaires d'événements restent attachés.
+   ============================================================ */
+(()=>{
+  const SECTIONS = {
+    archive:  [['archive','الأرشيف'],['new','خطاب جديد']],
+    supplierTracking: [['supplierTracking','المتابعة والتسليم'],['supplierDocs','الملفات والوثائق'],['articles','الأصناف']],
+    trackers: [['trackers','جداول المتابعة'],['group','وثائق الشركات']],
+    settings: [['settings','الإعدادات'],['companies','الشركات'],['employees','الموظفون']],
+  };
+  const view = document.getElementById('view');
+  const subnav = document.getElementById('subnav');
+  const opened = new Set();
+
+  const el = (tag, className, html='') => {
+    const node = document.createElement(tag);
+    node.className = className; node.innerHTML = html;
+    return node;
+  };
+
+  function navigation(){
+    const section = Object.keys(SECTIONS).find(k=>SECTIONS[k].some(([r])=>r===currentRoute)) || currentRoute;
+    document.querySelectorAll('.nav a').forEach(a=>{
+      const on = a.dataset.route===section;
+      a.classList.toggle('active', on);
+      on ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current');
+    });
+    subnav.innerHTML = (SECTIONS[section]||[]).map(([r,label])=>
+      `<button type="button" data-go="${r}" ${r===currentRoute?'aria-current="page"':''}>${label}</button>`).join('');
+  }
+
+  function composer(){
+    const form = view.querySelector('#letterForm');
+    const panel = form?.closest('.panel');
+    if(!panel || panel.querySelector('.compose-bar')) return;
+
+    /* 1. Options rarement utilisées */
+    const extras = ['[name="_recipientHonorific"]','[name="_archiveSupplier"]','.letter-auth-option']
+      .map(s=>form.querySelector(s)?.closest('.field')).filter(Boolean);
+    if(extras.length){
+      const adv = el('details','adv field span2','<summary>خيارات إضافية</summary>');
+      adv.open = opened.has('adv');
+      adv.ontoggle = ()=> adv.open ? opened.add('adv') : opened.delete('adv');
+      adv.append(...extras);
+      form.append(adv);
+    }
+
+    /* 2. Deux actions visibles, le reste dans « المزيد » */
+    const bar = el('div','compose-bar');
+    const more = el('details','menu','<summary class="btn">المزيد ▾</summary><div class="menu-pop"></div>');
+    const pop = more.querySelector('.menu-pop');
+    const main = ['archive','pdf'].map(a=>panel.querySelector(`.actions [data-act="${a}"]`)).filter(Boolean);
+    const rest = [...panel.querySelectorAll('.actions button, .template-content-launch')].filter(b=>!main.includes(b));
+    rest.forEach(b=>{ b.className = 'menu-item' + (b.dataset.act==='cancel-edit'?' danger':''); pop.append(b); });
+    const fileInput = panel.querySelector('#letterDocumentInput');
+    if(fileInput) panel.append(fileInput);
+    bar.append(...main, more);
+    panel.querySelectorAll('.actions').forEach(a=>a.remove());
+    panel.querySelector('#refHint')?.before(bar);
+  }
+
+  function settings(){
+    const cards = [...view.querySelectorAll('.card')].filter(c=>!c.parentElement.closest('.card'));
+    cards.forEach(card=>{
+      const head = card.firstElementChild;
+      if(!head || card.classList.contains('fold')) return;
+      const key = head.textContent.trim();
+      card.classList.add('fold');
+      card.classList.toggle('open', opened.has(key));
+      head.tabIndex = 0;
+      head.setAttribute('role','button');
+      const toggle = e=>{
+        if(e.target!==head && e.target.closest('button,a,input,select')) return;
+        card.classList.toggle('open') ? opened.add(key) : opened.delete(key);
+      };
+      head.addEventListener('click', toggle);
+      head.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(e); } });
+      card.parentElement.classList.add('fold-stack');
+    });
+  }
+
+  function articles(){
+    const table = view.querySelector('table.tbl');
+    if(!table || table.classList.contains('tbl-articles')) return;
+    table.classList.add('tbl-articles');
+    const button = el('button','btn btn-sm cols-toggle');
+    const apply = ()=>{
+      const all = opened.has('cols');
+      table.classList.toggle('all-cols', all);
+      button.textContent = all ? 'عرض مبسّط' : 'عرض كل الأعمدة';
+    };
+    button.type = 'button';
+    button.onclick = ()=>{ opened.has('cols') ? opened.delete('cols') : opened.add('cols'); apply(); };
+    (table.closest('.table-wrap')||table).before(button);
+    apply();
+  }
+
+  /* Regroupe des boutons secondaires dans un menu ; leurs événements les suivent. */
+  function collapse(selector, label){
+    const buttons = [...view.querySelectorAll(selector)].filter(b=>!b.closest('.menu'));
+    if(!buttons.length) return;
+    const menu = el('details','menu toolbar-more',`<summary class="btn">${label} ▾</summary><div class="menu-pop"></div>`);
+    buttons[0].before(menu);
+    buttons.forEach(b=>{ b.className='menu-item'; menu.lastElementChild.append(b); });
+  }
+
+  function enhance(){
+    view.className = 'content route-' + currentRoute;
+    navigation();
+    if(currentRoute==='trackers') collapse('[data-trk-print],[data-trk-xls],[data-trk-csv],[data-trk-config]','طباعة وتصدير');
+    if(currentRoute==='group') collapse('.exemplar-sheet [data-new]','إنشاء محضر أو تعميم');
+    if(currentRoute==='new') composer();
+    if(currentRoute==='settings') settings();
+    if(currentRoute==='articles') articles();
+  }
+  new MutationObserver(enhance).observe(view, {childList:true});
+
+  /* Un seul menu ouvert à la fois ; il se referme au clic extérieur, après une action ou avec Échap. */
+  const closeMenus = except => document.querySelectorAll('details.menu[open]').forEach(d=>{ if(d!==except) d.open=false; });
+  document.addEventListener('click', e=>{
+    const menu = e.target.closest('details.menu');
+    closeMenus(menu && !e.target.closest('.menu-item') ? menu : null);
+  }, true);
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Escape') closeMenus();
+    if(e.key==='Enter' && e.target.matches('.nav a')) e.target.click();
+  });
+})();
 </script>
 <script>
   // تنقّل القائمة الجانبية ودعم القائمة المنسدلة على الهاتف

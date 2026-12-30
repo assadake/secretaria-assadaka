@@ -7,6 +7,7 @@
 <script>try{var t=localStorage.getItem('aisThemeMode');if(!t)t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
 <style>/*@@INCLUDE:font@@*/</style>
 <style>/*@@INCLUDE:style@@*/</style>
+<style>/*@@INCLUDE:redesign@@*/</style>
 
 </head>
 <body>
@@ -26,31 +27,15 @@
       </div>
       <button class="sidebar-close btn btn-sm" id="sidebarClose" type="button" aria-label="إغلاق القائمة">✕</button>
     </div>
+    <button class="btn btn-primary side-new" type="button" data-go="new">+ خطاب جديد</button>
     <nav class="nav">
-      <div class="nav-group">
-        <div class="nav-caption">الرئيسية</div>
-        <a data-route="dash"><span class="ic">⌂</span> لوحة التحكم</a>
-      </div>
-      <div class="nav-group">
-        <div class="nav-caption">المراسلات</div>
-        <a data-route="new"><span class="ic">✎</span> إنشاء خطاب</a>
-        <a data-route="archive"><span class="ic">▤</span> الأرشيف</a>
-        <a data-route="credits"><span class="ic">▣</span> الاعتمادات المستندية</a>
-      </div>
-      <div class="nav-group">
-        <div class="nav-caption">المتابعة والوثائق</div>
-        <a data-route="trackers"><span class="ic">▦</span> جداول المتابعة</a>
-        <a data-route="supplierTracking"><span class="ic">🚚</span> متابعة الموردين</a>
-        <a data-route="supplierDocs"><span class="ic">📁</span> وثائق الموردين</a>
-        <a data-route="articles"><span class="ic">🏷️</span> قاعدة الأصناف</a>
-        <a data-route="group"><span class="ic">▧</span> وثائق المجموعة</a>
-      </div>
-      <div class="nav-group">
-        <div class="nav-caption">الإدارة</div>
-        <a data-route="employees"><span class="ic">♙</span> الموظفون</a>
-        <a data-route="companies"><span class="ic">▣</span> الشركات</a>
-        <a data-route="settings"><span class="ic">⚙</span> الإعدادات</a>
-      </div>
+        <a data-route="dash" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10"/></svg></span> الرئيسية</a>
+        <a data-route="archive" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg></span> المراسلات</a>
+        <a data-route="supplierTracking" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span> الموردون</a>
+        <a data-route="trackers" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 1.5-2M4 12l1 1 1.5-2M4 18l1 1 1.5-2"/></svg></span> المتابعة والوثائق</a>
+        <a data-route="credits" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 12 4l9 5M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg></span> الاعتمادات</a>
+        <div class="nav-sep"></div>
+        <a data-route="settings" tabindex="0"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></span> الإدارة</a>
     </nav>
     <div class="side-foot" id="modeNote">
       نسخة محلية — البيانات محفوظة على هذا الجهاز<br>
@@ -67,17 +52,22 @@
         <div class="sub" id="pageSub">نظرة عامة</div>
       </div>
       <div class="spacer"></div>
-      <span id="updBadge" class="badge gold no-print" style="display:none;cursor:pointer"></span>
       <span id="syncBadge" class="badge grey no-print">محلي (هذا المتصفح)</span>
-      <button id="themeToggle" class="btn btn-sm btn-icon no-print" type="button" title="الوضع الداكن" aria-label="تبديل الوضع الداكن / الفاتح">🌙</button>
-      <button id="logoutBtn" class="btn btn-sm no-print" style="display:none" title="تسجيل الخروج وقفل الجلسة">🔒 خروج</button>
       <div class="co-switch no-print" title="الشركة النشطة">
         <span class="lbl">الشركة:</span>
         <select id="coSwitch"></select>
       </div>
-      <button class="btn btn-sm no-print" onclick="window.print()">🖨 طباعة الصفحة</button>
-      <button class="btn btn-primary no-print" data-go="new">+ خطاب جديد</button>
+      <details class="menu no-print" id="topMenu">
+        <summary class="btn btn-sm" aria-label="خيارات أخرى" title="خيارات أخرى">⋯</summary>
+        <div class="menu-pop">
+          <button class="menu-item" type="button" onclick="window.print()">طباعة الصفحة</button>
+          <label class="menu-item menu-theme"><button id="themeToggle" type="button" title="الوضع الداكن" aria-label="تبديل الوضع الداكن / الفاتح">🌙</button><span>تبديل المظهر</span></label>
+          <button id="logoutBtn" class="menu-item" type="button" style="display:none">تسجيل الخروج</button>
+          <span id="updBadge" class="badge gold" style="display:none;cursor:pointer"></span>
+        </div>
+      </details>
     </header>
+    <nav class="subnav no-print" id="subnav" aria-label="أقسام الصفحة"></nav>
     <main class="content" id="view"></main>
   </div>
 </div>
@@ -96,6 +86,7 @@
 <script>/*@@INCLUDE:group@@*/</script>
 <script>/*@@INCLUDE:documentImport@@*/</script>
 <script>/*@@INCLUDE:app@@*/</script>
+<script>/*@@INCLUDE:ux@@*/</script>
 <script>
   // تنقّل القائمة الجانبية ودعم القائمة المنسدلة على الهاتف
   const menuToggle=document.getElementById('menuToggle');
