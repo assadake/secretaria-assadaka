@@ -2,7 +2,7 @@
    نظام المراسلات وأرشفة الخطابات — السكرتارية
    ============================================================ */
 const STORE_KEY = 'sirr_secretariat_v2';
-const APP_VER = '1.9.8';
+const APP_VER = '1.10.0';
 
 /* ============================================================
    وضع التشغيل: خادم مشترك (API) أو ملف محلي (localStorage)
@@ -715,103 +715,47 @@ function render(route){
    لوحة التحكم
    ============================================================ */
 function viewDash(){
-  const L = DB.letters;
-  const y = new Date().getFullYear(), m = new Date().getMonth();
-  const thisMonth = L.filter(l=>{ const d=new Date(l.createdAt); return d.getFullYear()===y && d.getMonth()===m; }).length;
-  const archived = L.filter(l=>l.status==='archived').length;
-  const company = activeCompany();
-  const recent = [...L].sort((a,b)=>b.createdAt-a.createdAt).slice(0,7);
-  const byTpl = {};
-  L.forEach(l=> byTpl[l.tplName] = (byTpl[l.tplName]||0)+1);
-  const topTpls = Object.entries(byTpl).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const maxTop = topTpls.length? topTpls[0][1] : 1;
+  ensureGroupDefaultsOn(DB);
+  crEnsure(DB);
+  const recent = [...DB.letters].sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
+  const late = (DB.credits||[]).filter(d=>creditHealth(d).level==='danger' && d.stage!=='close' && d.decision!=='rejected')
+    .map(d=>({go:'credits/'+d.id, title:d.supplierName||'اعتماد مستندي', detail:creditHealth(d).label, badge:'اعتماد', tone:'red'}));
+  const alerts = collectGroupAlerts().map(a=>({jump:a.kind+':'+a.targetId, title:a.title, detail:a.detail,
+    badge:a.state==='expired'?'منتهي':a.days+' يوم', tone:a.state==='expired'?'red':'gold'}));
+  const todo = [...late, ...alerts];
+  const quick = ['att_work','att_salary','mission','leave','letter','supplier_order_ar']
+    .map(id=>allTemplates(false).find(t=>t.id===id)).filter(Boolean);
 
   return `
-  <div class="stats">
-    <div class="stat"><div class="ico">📚</div><div><div class="v">${L.length}</div><div class="l">إجمالي الخطابات في الأرشيف</div></div></div>
-    <div class="stat green"><div class="ico">✅</div><div><div class="v">${archived}</div><div class="l">خطابات مُعتمدة ومؤرشفة</div></div></div>
-    <div class="stat gold" style="cursor:pointer" data-go="trackers"><div class="ico">📊</div><div><div class="v">${(DB.trackers||[]).length}</div><div class="l">جداول المتابعة النشطة</div></div></div>
-    <div class="stat red" style="cursor:pointer" data-go="group"><div class="ico">🗂️</div><div><div class="v">${(DB.groupDocs||[]).length}</div><div class="l">وثائق المجموعة المشتركة</div></div></div>
-  </div>
+  <div class="home">
+    <form class="home-search" id="homeSearch" role="search">
+      <input id="homeQuery" type="search" placeholder="ابحث عن خطاب: اسم الشخص، الرقم المرجعي أو الموضوع…" aria-label="بحث في الأرشيف">
+      <button class="btn btn-primary" type="submit">بحث</button>
+    </form>
 
-  ${renderDashGroupAlertsHTML()}
-
-  ${(()=>{ crEnsure(DB); const all = DB.credits||[]; if(!all.length) return '';
-    const cs = creditStats(all);
-    const attention = all.filter(d=>creditHealth(d).level==='danger' && d.stage!=='close' && d.decision!=='rejected').slice(0,4);
-    return `<div class="card" style="margin-bottom:16px">
-      <div class="card-h"><h3>🏦 الاعتمادات المستندية لاستيراد البضائع</h3>
-        <span class="badge blue">${cs.active} اعتماد جارٍ</span>
-        ${cs.late? `<span class="badge red">${cs.late} يحتاج تدخلاً</span>`:''}
-        <div class="spacer"></div>
-        <button class="btn btn-sm btn-primary" data-go="credits">فتح منطقة الاعتمادات ←</button>
+    <section>
+      <h2 class="home-h">ماذا تريد أن تكتب؟</h2>
+      <div class="quick">
+        ${quick.map(t=>`<button type="button" class="quick-item" data-new="${esc(t.id)}"><span>${esc(t.icon)}</span>${esc(t.name.split(' — ')[0].split(' (')[0])}</button>`).join('')}
+        <button type="button" class="quick-item quick-more" data-go="new">كل النماذج ←</button>
       </div>
-      ${attention.length? `<div class="small muted mb10">اعتمادات تحتاج متابعة (مهلة جمركي / انتهاء صلاحية):</div>
-      ${attention.map(d=>`<div class="flex" style="justify-content:space-between;border-bottom:1px dashed var(--line);padding:7px 0;flex-wrap:wrap">
-        <span><b>${esc(d.supplierName||'المستفيد')}</b> <span class="small muted">${esc(d.goodsDesc||'')} · ${esc(d.currency||'USD')} ${fnum(d.amountFX)}</span></span>
-        <span class="badge red">${esc(creditHealth(d).label)}</span>
-        <button class="btn btn-sm" data-go="credits/${esc(d.id)}">متابعة ←</button>
-      </div>`).join('')}`
-      : `<div class="small muted">لا توجد اعتمادات متأخرة — ${cs.approved} مُوافق عليه، ${cs.pending} قيد الدراسة حتى الآن.</div>`}
-    </div>`;
-  })()}
+    </section>
 
-  <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:16px" class="dash-grid">
-    <div class="card pad0">
-      <div class="card-h" style="padding:16px 18px 0;margin-bottom:10px">
-        <h3>أحدث الخطابات</h3><div class="spacer"></div>
-        <button class="btn btn-sm" data-go="archive">عرض الأرشيف كاملاً ←</button>
-      </div>
-      ${recent.length ? `
-      <div class="table-wrap">
-        <table class="tbl">
-          <thead><tr><th>الرقم</th><th>النموذج</th><th>المعني</th><th>التاريخ</th><th></th></tr></thead>
-          <tbody>
-          ${recent.map(l=>`<tr>
-            <td class="ref">${esc(l.ref)}</td>
-            <td>${esc(l.tplName)}<div class="sub">${esc(l.tplCatName||'')}</div></td>
-            <td>${esc(l.person||'—')}</td>
-            <td class="small muted">${fdate(toISO(l.createdAt),'short')}</td>
-            <td><div class="row-actions"><button class="btn btn-sm" data-open="${l.id}">عرض</button></div></td>
-          </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>` : `<div class="empty"><span class="big">📄</span>لا توجد خطابات بعد — ابدأ بإنشاء خطاب جديد</div>`}
-    </div>
+    <div class="home-cols">
+      <section class="card">
+        <div class="card-h"><h3>يحتاج إلى انتباهك</h3>${todo.length?`<span class="badge red">${todo.length}</span>`:''}</div>
+        ${todo.length ? `<ul class="plain">${todo.slice(0,5).map(x=>`<li><button type="button" class="row-btn" ${x.go?`data-go="${esc(x.go)}"`:`data-alert-jump="${esc(x.jump)}"`}>
+            <span class="row-main"><b>${esc(x.title)}</b><small>${esc(x.detail)}</small></span><span class="badge ${x.tone}">${esc(x.badge)}</span></button></li>`).join('')}</ul>
+          ${todo.length>5?'<button type="button" class="link-btn" data-go="trackers">عرض الباقي في جداول المتابعة ←</button>':''}`
+        : '<div class="calm">✓ لا توجد مهل منتهية أو قريبة.</div>'}
+      </section>
 
-    <div style="display:flex;flex-direction:column;gap:16px">
-      <div class="card">
-        <div class="card-h"><h3>خطاب جديد</h3></div>
-        <div class="small muted mb10">اختر النموذج المناسب وابدأ مباشرة:</div>
-        <div style="display:flex;flex-direction:column;gap:7px">
-          ${['att_work','att_salary','mission','leave','letter','supplier_order_ar'].map(id=>{
-            const t = TPL_BY_ID[id]; if(!t) return '';
-            return `<button class="btn" style="justify-content:flex-start" data-new="${t.id}"><span>${t.icon}</span> ${t.name}</button>`;
-          }).join('')}
-        </div>
-        <div class="hr"></div>
-        <button class="btn btn-primary" style="width:100%;justify-content:center" data-go="new">كل النماذج (${allTemplates(false).length}) ←</button>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h3>الشركة النشطة</h3></div>
-        <div class="pill-co mb10">${esc(company.short)} — ${esc(company.code)}</div>
-        <div class="small muted" style="line-height:1.8">
-          ${esc(company.address||'—')}<br>
-          ${esc(company.phone||'')}<br>
-          ${esc(company.email||'')} ${company.web? '· '+esc(company.web):''}
-        </div>
-        <button class="btn btn-sm mt14" data-go="companies">تغيير / تعديل الشركات</button>
-      </div>
-
-      ${topTpls.length? `<div class="card">
-        <div class="card-h"><h3>أكثر النماذج استخداماً</h3></div>
-        ${topTpls.map(([n,c])=>`
-          <div style="margin-bottom:9px">
-            <div class="flex" style="justify-content:space-between;font-size:12.5px"><span>${esc(n)}</span><b>${c}</b></div>
-            <div style="height:6px;background:#eef1f7;border-radius:6px;margin-top:3px"><div style="height:6px;border-radius:6px;background:linear-gradient(90deg,#12305f,#2b62b8);width:${Math.round(c/maxTop*100)}%"></div></div>
-          </div>`).join('')}
-      </div>`:''}
+      <section class="card">
+        <div class="card-h"><h3>آخر الخطابات</h3><div class="spacer"></div><button type="button" class="link-btn" data-go="archive">الأرشيف كاملاً ←</button></div>
+        ${recent.length ? `<ul class="plain">${recent.map(l=>`<li><button type="button" class="row-btn" data-open="${esc(l.id)}">
+            <span class="row-main"><b>${esc(l.person||l.subject||l.tplName)}</b><small>${esc(l.tplName)} · ${fdate(toISO(l.createdAt),'short')}</small></span><span class="row-ref">${esc(l.ref)}</span></button></li>`).join('')}</ul>`
+        : '<div class="calm">لم يُؤرشَف أي خطاب بعد.</div>'}
+      </section>
     </div>
   </div>`;
 }
@@ -1107,7 +1051,7 @@ function renderSupplierLegalArchive(supplier,legalEntries){
     </tr>`).join('')}</tbody></table></div>`:'<div class="empty supplier-dossier-empty"><span class="big">⚖️</span>لا توجد وثائق قانونية مؤرشفة لهذا المورد بعد. أضف السجل التجاري أو شهادة غرفة التجارة أو التسجيل الضريبي هنا مرة واحدة للمورد.</div>'}
   </div>`;
 }
-function archiveSectionTabs(){return `<div class="flex mb14 no-print" style="flex-wrap:wrap"><button class="btn ${archiveSection==='letters'?'btn-primary':''}" data-archive-section="letters">📨 الخطابات الصادرة</button><button class="btn ${archiveSection==='suppliers'?'btn-primary':''}" data-archive-section="suppliers">📦 ملفات الموردين</button><button class="btn ${archiveSection==='models'?'btn-primary':''}" data-archive-section="models">🧩 النماذج والمصادر</button></div>`;}
+function archiveSectionTabs(){return `<div class="flex mb14 no-print" style="flex-wrap:wrap"><button class="btn ${archiveSection==='letters'?'btn-primary':''}" data-archive-section="letters">📨 الخطابات الصادرة</button><button class="btn ${archiveSection==='models'?'btn-primary':''}" data-archive-section="models">🧩 النماذج والمصادر</button></div>`;}
 let archiveModelSrc = 'all';
 let archiveModelQ = '';
 function viewArchiveModels(){
@@ -1199,54 +1143,49 @@ function viewArchive(){
     if(archiveFilter.to && d > archiveFilter.to) return false;
     return true;
   });
+  const activeFilters=['tpl','company','from','to'].filter(k=>archiveFilter[k]).length;
   return `
   ${archiveSectionTabs()}
-  <div class="card pad0">
-    <div style="padding:16px 18px 0">
-      <div class="toolbar no-print">
-        <div class="search"><span class="mg">🔍</span>
-          <input id="fq" placeholder="بحث بالرقم المرجعي، الاسم، الموضوع..." value="${esc(archiveFilter.q)}">
-        </div>
-        <select id="ftpl">
-          <option value="">كل النماذج</option>
-          ${allTemplates().map(t=>`<option value="${esc(t.id)}" ${archiveFilter.tpl===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
-        </select>
-        <select id="fco">
-          <option value="">كل الشركات</option>
-          ${DB.companies.map(c=>`<option value="${c.id}" ${archiveFilter.company===c.id?'selected':''}>${esc(c.short)}</option>`).join('')}
-        </select>
-        <input type="date" id="ffrom" value="${archiveFilter.from}" title="من تاريخ">
-        <input type="date" id="fto" value="${archiveFilter.to}" title="إلى تاريخ">
-        <button class="btn btn-sm" data-act="csv">⬇ تصدير السجل CSV</button>
-        <button class="btn btn-sm" data-act="clear-filter">مسح الفلاتر</button>
+  <div class="card pad0 archive">
+    <div class="ar-head no-print">
+      <div class="search">
+        <input id="fq" type="search" placeholder="بحث بالرقم المرجعي، الاسم، الموضوع..." value="${esc(archiveFilter.q)}" aria-label="بحث">
       </div>
-      <div class="small muted" style="margin-bottom:8px">${rows.length} خطاب من أصل ${all.length}</div>
+      <details class="ar-filters" ${activeFilters?'open':''}>
+        <summary class="btn">تصفية${activeFilters?` (${activeFilters})`:''}</summary>
+        <div class="ar-filter-row">
+          <label>النموذج<select id="ftpl">
+            <option value="">كل النماذج</option>
+            ${allTemplates().map(t=>`<option value="${esc(t.id)}" ${archiveFilter.tpl===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
+          </select></label>
+          <label>الشركة<select id="fco">
+            <option value="">كل الشركات</option>
+            ${DB.companies.map(c=>`<option value="${c.id}" ${archiveFilter.company===c.id?'selected':''}>${esc(c.short)}</option>`).join('')}
+          </select></label>
+          <label>من<input type="date" id="ffrom" value="${archiveFilter.from}"></label>
+          <label>إلى<input type="date" id="fto" value="${archiveFilter.to}"></label>
+          <button type="button" class="btn btn-sm" data-act="clear-filter">مسح الفلاتر</button>
+          <button type="button" class="btn btn-sm" data-act="csv">تصدير CSV</button>
+        </div>
+      </details>
     </div>
-    ${rows.length ? `
-    <div class="table-wrap">
-      <table class="tbl">
-        <thead><tr>
-          <th>الرقم المرجعي</th><th>النموذج</th><th>المعني / الموضوع</th><th>الشركة</th><th>تاريخ الإنشاء</th><th>الحالة</th><th style="text-align:left">إجراءات</th>
-        </tr></thead>
-        <tbody>
-        ${rows.map(l=>`<tr>
-          <td class="ref">${esc(l.ref)}</td>
-          <td>${esc(l.tplName)}<div class="sub">${esc(l.tplCatName||'')}</div></td>
-          <td><b>${esc(l.person||'—')}</b>${l.subject? `<div class="sub">${esc(l.subject)}</div>`:''}</td>
-          <td class="small">${esc(l.companyShort||'')}</td>
-          <td class="small muted">${fdate(toISO(l.createdAt),'short')}</td>
-          <td><span class="badge ${l.status==='archived'?'green':'gold'}">${l.status==='archived'?'مؤرشف':'مسودة'}</span></td>
-          <td><div class="row-actions">
-            <button class="btn btn-sm btn-icon" data-open="${l.id}" title="عرض">👁</button>
-            <button class="btn btn-sm btn-icon" data-edit="${l.id}" title="تعديل">✏️</button>
-            <button class="btn btn-sm btn-icon" data-print="${l.id}" title="طباعة">🖨</button>
-            <button class="btn btn-sm btn-icon" data-word="${l.id}" title="تصدير Word">W</button>
-            <button class="btn btn-sm btn-icon" data-del="${l.id}" title="حذف">🗑</button>
-          </div></td>
-        </tr>`).join('')}
-        </tbody>
-      </table>
-    </div>` : `<div class="empty"><span class="big">🗂️</span>${all.length? 'لا نتائج مطابقة للبحث' : 'الأرشيف فارغ — أنشئ خطاباً جديداً وسيُحفظ هنا تلقائياً'}</div>`}
+    <div class="ar-count">${rows.length===all.length?`${all.length} خطاب`:`${rows.length} من ${all.length} خطاب`}</div>
+    ${rows.length ? `<ul class="plain ar-list">${rows.map(l=>`<li>
+        <button type="button" class="row-btn" data-open="${l.id}" title="عرض الخطاب">
+          <span class="row-main"><b>${esc(l.person||l.subject||l.tplName)}</b><small>${esc(l.tplName)}${l.person&&l.subject?` — ${esc(l.subject)}`:''}</small></span>
+          ${l.status==='archived'?'':'<span class="badge gold">مسودة</span>'}
+          <span class="row-meta"><span class="row-ref">${esc(l.ref)}</span><small>${fdate(toISO(l.createdAt),'short')}</small></span>
+        </button>
+        <details class="menu row-menu">
+          <summary class="btn btn-sm" aria-label="إجراءات" title="إجراءات">⋯</summary>
+          <div class="menu-pop">
+            <button type="button" class="menu-item" data-edit="${l.id}">تعديل</button>
+            <button type="button" class="menu-item" data-print="${l.id}">طباعة</button>
+            <button type="button" class="menu-item" data-word="${l.id}">تصدير Word</button>
+            <button type="button" class="menu-item danger" data-del="${l.id}">حذف</button>
+          </div>
+        </details>
+      </li>`).join('')}</ul>` : `<div class="empty">${all.length? 'لا نتائج مطابقة للبحث' : 'الأرشيف فارغ — أنشئ خطاباً جديداً وسيُحفظ هنا تلقائياً'}</div>`}
   </div>`;
 }
 function supplierDossierDisplayName(record){
@@ -1256,19 +1195,29 @@ function supplierDossierDisplayName(record){
   return `ملف قديم ${String(record?.id||'').slice(-6)}`;
 }
 function renderSupplierTrackingList(records){
-  if(!records.length) return `<div class="empty"><span class="big">🚚</span>لا توجد ملفات مطابقة. أنشئ ملف شراء أو توريد أولاً من تبويب الوثائق.</div>`;
-  return `<div class="table-wrap supplier-tracking-table-wrap"><table class="tbl supplier-tracking-table"><thead><tr><th>المورد / الشركة</th><th>اسم الملف</th><th>الوضع المالي</th><th>مرجع الاعتماد / الدفع</th><th>مرحلة التسليم</th><th>التسليم المتوقع</th><th>الاستلام الفعلي</th><th>مرجع الشحنة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>${records.map(d=>`<tr data-supplier-track-card="${esc(d.id)}">
-    <td><b>${esc(d.supplierName||'—')}</b><div class="small muted">${esc(companyById(d.companyId).short)}</div></td>
-    <td>${esc(supplierDossierDisplayName(d))}</td>
-    <td>${supplierDossierTypeSelect(d.financeType||'',`data-track-field="financeType"`,false)}</td>
-    <td><input data-track-field="financeRef" value="${esc(d.financeRef||'')}" placeholder="مرجع مالي" aria-label="مرجع الاعتماد أو الدفع"></td>
-    <td>${supplierDeliveryStatusSelect(d.deliveryStatus||'',`data-track-field="deliveryStatus"`)}</td>
-    <td><input type="date" data-track-field="expectedDeliveryDate" value="${esc(d.expectedDeliveryDate||'')}" aria-label="موعد التسليم المتوقع"></td>
-    <td><input type="date" data-track-field="actualDeliveryDate" value="${esc(d.actualDeliveryDate||'')}" aria-label="تاريخ الاستلام الفعلي"></td>
-    <td><input data-track-field="deliveryRef" value="${esc(d.deliveryRef||'')}" placeholder="مرجع الشحنة" aria-label="مرجع الشحنة"></td>
-    <td><input data-track-field="deliveryNotes" value="${esc(d.deliveryNotes||'')}" placeholder="ملاحظات" aria-label="ملاحظات المتابعة"></td>
-    <td><div class="row-actions supplier-track-actions"><button class="btn btn-sm btn-primary" data-supplier-track-save="${esc(d.id)}">حفظ</button><button class="btn btn-sm" data-supplier-dossier-mode="${esc(d.id)}" title="تغيير الوضع أو المرحلة">تغيير الوضع</button><button class="btn btn-sm" data-supplier-dossier-print="${esc(d.id)}" title="طباعة التقرير">🖨</button></div></td>
-  </tr>`).join('')}</tbody></table></div>`;
+  if(!records.length) return `<div class="empty">لا توجد ملفات مطابقة. أنشئ ملف شراء أو توريد أولاً.</div>`;
+  const field=(label,control)=>`<label class="sup-field"><span>${label}</span>${control}</label>`;
+  return `<div class="sup-list">${records.map(d=>`<details class="sup-item" data-supplier-track-card="${esc(d.id)}" ${supplierArchiveOpenDossier===d.id?'open':''}>
+    <summary>
+      <span class="row-main"><b>${esc(d.supplierName||'—')}</b><small>${esc(supplierDossierDisplayName(d))} · ${esc(companyById(d.companyId).short)}</small></span>
+      <span class="badge blue">${esc(supplierDeliveryStatusLabel(d.deliveryStatus))}</span>
+      <span class="sup-date">${d.actualDeliveryDate?`استُلم ${esc(d.actualDeliveryDate)}`:d.expectedDeliveryDate?`متوقع ${esc(d.expectedDeliveryDate)}`:'بلا موعد'}</span>
+    </summary>
+    <div class="sup-body">
+      ${field('الوضع المالي',supplierDossierTypeSelect(d.financeType||'',`data-track-field="financeType"`,false))}
+      ${field('مرجع الاعتماد / الدفع',`<input data-track-field="financeRef" value="${esc(d.financeRef||'')}">`)}
+      ${field('مرحلة التسليم',supplierDeliveryStatusSelect(d.deliveryStatus||'',`data-track-field="deliveryStatus"`))}
+      ${field('التسليم المتوقع',`<input type="date" data-track-field="expectedDeliveryDate" value="${esc(d.expectedDeliveryDate||'')}">`)}
+      ${field('الاستلام الفعلي',`<input type="date" data-track-field="actualDeliveryDate" value="${esc(d.actualDeliveryDate||'')}">`)}
+      ${field('مرجع الشحنة',`<input data-track-field="deliveryRef" value="${esc(d.deliveryRef||'')}">`)}
+      ${field('ملاحظات',`<input data-track-field="deliveryNotes" value="${esc(d.deliveryNotes||'')}">`)}
+      <div class="sup-actions">
+        <button type="button" class="btn btn-primary" data-supplier-track-save="${esc(d.id)}">حفظ</button>
+        <button type="button" class="btn" data-supplier-dossier-mode="${esc(d.id)}">تغيير الوضع</button>
+        <button type="button" class="btn" data-supplier-dossier-print="${esc(d.id)}">طباعة التقرير</button>
+      </div>
+    </div>
+  </details>`).join('')}</div>`;
 }
 function supplierDossierModeModal(dossier){
   if(!dossier)return;
@@ -1808,6 +1757,8 @@ async function toggleCustomTemplate(id){
    ============================================================ */
 function bindView(name){
   if(name==='dash'){
+    const search=$('#homeSearch');
+    if(search) search.onsubmit=e=>{e.preventDefault();archiveSection='letters';archiveFilter={q:$('#homeQuery').value,tpl:'',company:'',from:'',to:''};go('archive');};
     $$('[data-open]').forEach(b=>b.onclick=()=>openRecordModal(b.dataset.open));
     $$('[data-alert-jump]').forEach(el=>el.onclick=()=>{
       const [kind, tid] = el.dataset.alertJump.split(':');

@@ -16,6 +16,10 @@ assert.match(app, /function applyThemeMode\(/, 'دالة تطبيق الثيم')
 assert.match(app, /function initThemeMode\(/, 'تهيئة الثيم عند الإقلاع');
 assert.match(app, /themeMode/, 'مزامنة اختيار الثيم في الإعدادات');
 assert.match(app, /getElementById\('themeToggle'\)/, 'ربط زر التبديل');
-assert.ok((html.match(/nav-caption/g) || []).length >= 4, 'القائمة الجانبية مجمعة في أقسام واضحة');
+// بعد التبسيط: قائمة جانبية واحدة بلا عناوين أقسام، والتنقّل الفرعي عبر subnav
+assert.ok((html.match(/data-route="/g) || []).length >= 5, 'القائمة الجانبية تحوي روابط الأقسام');
+assert.match(html, /class="subnav[^"]*"\s+id="subnav"/, 'شريط تنقّل فرعي للأقسام');
+assert.match(html, /class="btn btn-primary side-new"/, 'زر خطاب جديد ظاهر في القائمة الجانبية');
+assert.match(html, /<details class="menu no-print" id="topMenu">/, 'خيارات الشريط العلوي مجمعة في قائمة واحدة');
 
 console.log('Theme + interface tests passed');

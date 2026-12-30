@@ -1,0 +1,179 @@
+/* ================= Refonte : interface calme et aérée ================= */
+:root{--bg:#f7f8fa;--line:#e6e9ef;--soft:#f4f6f9;--radius:12px;--shadow:none;--accent-soft:#eaf0fa;--accent-ink:#17345f}
+html[data-theme="dark"]{--accent-soft:#213353;--accent-ink:#dbe7ff}
+
+@media screen{
+body{font-size:15px}
+.app{grid-template-columns:232px minmax(0,1fr)}
+
+/* Menu latéral clair */
+.sidebar{background:var(--card);color:var(--ink);border-inline-end:1px solid var(--line);gap:14px}
+.brand{border-bottom:0;padding-bottom:0}
+.brand img{border:1px solid var(--line)}
+.brand .bs{color:var(--muted)}
+.side-new{justify-content:center;padding:11px}
+.nav{gap:2px}
+.nav a{color:var(--muted);font-weight:600;padding:9px 12px}
+.nav a:hover{background:var(--soft);color:var(--ink)}
+.nav a.active{background:var(--accent-soft);color:var(--accent-ink);box-shadow:none}
+.nav a .ic{display:grid;place-items:center}
+.nav a .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav-sep{height:1px;background:var(--line);margin:10px 4px}
+.side-foot{color:var(--muted);border-top:0}
+
+/* Barre supérieure : titre + l'essentiel */
+.topbar{background:var(--bg)!important;border-bottom:0;padding:18px 32px 6px;position:static;gap:12px}
+.topbar h1{font-size:22px}
+.topbar .sub{display:none}
+.co-switch{background:var(--card)}
+#syncBadge.green{font-size:0;padding:0;width:10px;height:10px;background:var(--green);border-radius:50%}
+.content{padding:14px 32px 48px;max-width:1280px;margin-inline:auto}
+
+.subnav{display:flex;gap:4px;padding:8px 32px 0;width:100%;max-width:1280px;margin-inline:auto;overflow-x:auto;border-bottom:1px solid var(--line)}
+.subnav:empty{display:none}
+.subnav button{background:none;border:0;border-bottom:2px solid transparent;padding:7px 14px;cursor:pointer;color:var(--muted);font-weight:600;white-space:nowrap}
+.subnav button[aria-current="page"]{color:var(--accent-ink);border-bottom-color:currentColor}
+
+/* Menus « ⋯ » */
+.menu{position:relative}
+.menu>summary{list-style:none;cursor:pointer;justify-content:center;min-width:40px;font-size:18px}
+.menu>summary::-webkit-details-marker{display:none}
+.menu-pop{position:absolute;inset-inline-end:0;top:calc(100% + 6px);min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(16,36,72,.16);padding:6px;z-index:40;display:flex;flex-direction:column}
+.menu-item{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;text-align:start;color:var(--ink)}
+.menu-item:hover{background:var(--soft)}
+.menu-item.danger{color:var(--red)}
+.menu-theme #themeToggle{background:none;border:0;padding:0;cursor:pointer}
+
+/* Surfaces */
+.card{box-shadow:none;border:1px solid var(--line);padding:20px}
+.btn{font-weight:600}
+
+/* Compteurs : une ligne discrète au lieu de grosses cartes */
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px!important}
+.stat{box-shadow:none;border:1px solid var(--line);border-radius:999px;padding:5px 14px;gap:0}
+.stat .ico{display:none}
+.stat>div:last-child{display:flex;align-items:baseline;gap:7px}
+.stat .v{font-size:15px}
+.stat.red .v{color:var(--red)}
+.stat.gold .v{color:#a87700}
+
+/* Tableaux plus respirants */
+.tbl th{background:transparent;font-weight:600;color:var(--muted)}
+.tbl td{padding-block:13px}
+
+/* Listes */
+.plain{list-style:none;margin:0;padding:0}
+.plain>li{border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px}
+.plain>li:last-child{border-bottom:0}
+.row-btn{flex:1;min-width:0;display:flex;align-items:center;gap:14px;background:none;border:0;padding:12px 6px;cursor:pointer;text-align:start;border-radius:8px}
+.row-btn:hover{background:var(--soft)}
+.row-main{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.5}
+.row-main b,.row-main small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-main small,.row-meta small{color:var(--muted);font-size:12.5px}
+.row-meta{display:flex;flex-direction:column;align-items:flex-end;line-height:1.5}
+.row-ref{font-size:12px;color:var(--muted);direction:ltr;unicode-bidi:embed;white-space:nowrap}
+.link-btn{background:none;border:0;color:var(--navy2);cursor:pointer;padding:4px 0;font-weight:600;font-size:13px}
+html[data-theme="dark"] .link-btn{color:#7fb0ff}
+
+/* Accueil */
+.home{display:flex;flex-direction:column;gap:28px;max-width:1040px;margin-inline:auto}
+.home-search{display:flex;gap:8px}
+.home-search input{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:13px 18px;font-size:16px}
+.home-h{font-size:16px;margin-bottom:12px}
+.quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.quick-item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 16px;cursor:pointer;font-weight:600;text-align:start}
+.quick-item:hover{border-color:var(--navy2);background:var(--accent-soft)}
+.quick-item span{font-size:20px}
+.quick-more{color:var(--muted);justify-content:center}
+.home-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.calm{color:var(--muted);padding:18px 0;text-align:center}
+
+/* Archive */
+.card.pad0.archive{overflow:visible}
+.ar-head{display:flex;gap:10px;align-items:flex-start;padding:16px 18px 0;flex-wrap:wrap}
+.ar-head .search{flex:1;min-width:220px}
+.ar-head input,.ar-head select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px}
+.ar-filters>summary{list-style:none}
+.ar-filters[open]{flex-basis:100%}
+.ar-filters[open]>summary{width:max-content}
+.ar-filter-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding-top:12px}
+.ar-filter-row label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);min-width:150px}
+.ar-count{font-size:12.5px;color:var(--muted);padding:12px 18px 4px}
+.ar-list{padding:0 12px 8px}
+
+/* Rédaction : les champs d'abord */
+.current-template{background:none;border:0;padding:8px 0 0}
+.current-template>.small,.current-template>.badge{display:none}
+.adv{border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-top:14px}
+.adv>summary,.cr-help>summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--muted)}
+.adv[open]{padding-bottom:12px}
+.adv>.field{margin-top:8px}
+.compose-bar{display:flex;gap:8px;position:sticky;background:var(--card);padding:12px 0;margin-top:14px;border-top:1px solid var(--line);z-index:5}
+.compose-bar>.btn{flex:1;justify-content:center}
+.compose-bar .menu-pop{top:auto;bottom:calc(100% + 6px)}
+
+/* La barre d'actions reste visible dès l'ouverture */
+@media (min-width:1181px){.panel-sticky{top:12px;max-height:calc(100vh - 165px);padding-bottom:0}}
+.panel .compose-bar{bottom:0;padding-bottom:14px}
+#refHint{padding-bottom:12px}
+
+/* Suivi, documents, catalogue : une seule information à la fois */
+.route-trackers .stats,.route-group .stats,.route-articles .stats,.route-articles .alert.info,.route-group [data-go="trackers"]{display:none!important}
+.route-group .exemplar-sheet>:last-child{margin-bottom:6px}
+.route-archive .flex.mb14 .btn{border:0;background:none;color:var(--muted);padding:4px 10px}
+.route-archive .flex.mb14 .btn.btn-primary{background:var(--accent-soft);color:var(--accent-ink)}
+.toolbar-more .menu-pop{min-width:230px}
+
+/* Suivi fournisseurs */
+.sup-list{display:flex;flex-direction:column;gap:8px}
+.sup-item{border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.sup-item>summary{display:flex;align-items:center;gap:14px;padding:12px 16px;cursor:pointer;flex-wrap:wrap}
+.sup-date{font-size:12.5px;color:var(--muted);min-width:130px}
+.sup-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:14px 16px;border-top:1px solid var(--line)}
+.sup-field{display:flex;flex-direction:column;font-size:12.5px;color:var(--muted);gap:3px}
+.sup-field input,.sup-field select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 10px;font-size:14px;width:100%}
+.sup-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+
+/* Crédits documentaires */
+.cr-summary{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:6px;color:var(--muted)}
+.cr-summary b{color:var(--ink);font-size:17px}
+.cr-help{margin-bottom:12px;font-size:13.5px}
+#crSearch,#crFilterStage{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px}
+
+/* Documents des sociétés : sans bandeau d'en-tête à l'écran */
+.exemplar-sheet{background:none;border:0;box-shadow:none}
+.exemplar-sheet>:not(:last-child){display:none}
+.exemplar-sheet>:last-child{background:none!important;border:0!important;padding:0!important}
+
+/* Catalogue : colonnes techniques masquées par défaut */
+.tbl-articles:not(.all-cols) :is(th,td):is(:nth-child(4),:nth-child(6),:nth-child(7)){display:none}
+.cols-toggle{margin:0 18px 8px}
+
+/* Sections repliables (réglages) */
+.fold>:first-child{cursor:pointer;margin-bottom:0}
+.fold>:first-child::after{content:"+";margin-inline-start:auto;color:var(--muted);font-size:20px;font-weight:400;float:left}
+.fold.open>:first-child{margin-bottom:14px}
+.fold.open>:first-child::after{content:"−"}
+.fold:not(.open)>:not(:first-child){display:none!important}
+.fold-stack{display:flex!important;flex-direction:column;gap:10px}
+.fold-stack>.card{margin:0!important}
+}
+
+@media screen and (max-width:860px){
+.app{display:block}
+.topbar{padding:12px 14px 4px;flex-wrap:wrap}
+.co-switch{display:none}
+.content{padding:12px 14px 40px}
+.subnav{padding:4px 10px 0}
+.home-cols{grid-template-columns:1fr}
+.quick{grid-template-columns:1fr 1fr}
+.row-meta .row-ref{display:none}
+.sidebar{background:var(--card)}
+}
+@media print{.subnav,.compose-bar,.cols-toggle{display:none!important}}
+
+.menu>summary{font-size:14px}
+#topMenu>summary,.row-menu>summary{font-size:18px}
+html[data-theme="dark"] .topbar h1{color:var(--ink)}
+html[data-theme="dark"] .nav a{color:var(--muted)}
+html[data-theme="dark"] .nav a.active{color:var(--accent-ink)}
